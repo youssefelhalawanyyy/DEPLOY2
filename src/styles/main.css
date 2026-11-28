@@ -2682,27 +2682,9 @@ button {
   place-items: center;
 }
 
-.h33-knot-host[data-dragging] {
-  cursor: grabbing;
-}
-
-.h33-knot-canvas {
-  inline-size: 100%;
-  block-size: 100%;
-  display: block;
-}
-
-.h33-knot-fallback-orb {
-  display: none;
-  inline-size: 56%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 32%, #e8fcff 0%, #22c1ec 34%, #156ec4 64%, transparent 76%);
-  filter: blur(8px);
-}
-
-.h33-knot-host.h33-knot-css-fallback .h33-knot-fallback-orb {
-  display: block;
+.h33-knot-host > canvas {
+  position: absolute;
+  inset: 0;
 }
 
 .h33-knot-hint {
@@ -2710,7 +2692,7 @@ button {
   font-size: 0.75rem;
 }
 
-.h33-knot-host.h33-knot-css-fallback + .h33-knot-hint {
+.h33-knot-host:has(.contact-logo-fallback) + .h33-knot-hint {
   visibility: hidden;
 }
 

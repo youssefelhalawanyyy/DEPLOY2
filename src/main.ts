@@ -16,7 +16,6 @@ import {
   bindSpeedingOdometerHover,
 } from './effects/SpeedingText';
 import { enhanceScrollTypographyAndSections } from './effects/PageScrollChoreography';
-import type { LightKnotController } from './three/LightKnotHero33';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -214,9 +213,7 @@ function buildAppHTML(): string {
 
               <div class="h33-knot-motion">
                 <div class="h33-knot-col" data-impact-reveal="knot">
-                  <div class="h33-knot-host" id="h33-knot-host">
-                    <div class="h33-knot-fallback-orb" aria-hidden="true"></div>
-                  </div>
+                  <div class="h33-knot-host" id="impact-mascot-host"></div>
                   <span class="h33-knot-hint" aria-hidden="true">Drag to rotate</span>
                 </div>
               </div>
@@ -588,46 +585,27 @@ function bootstrap() {
       : '<span aria-hidden="true">&#10074;&#10074;</span>';
   });
 
-  // 4. Lazy-Mount Rigged & IK-Driven 3D DEPLOY Mascot only when user approaches Contact section
-  const contactLogoHost = document.getElementById('contact-logo-3d-host');
-  if (contactLogoHost) {
-    let mascotMounted = false;
-    const mascotIo = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !mascotMounted) {
-          mascotMounted = true;
-          mascotIo.disconnect();
-          import('./three/ContactMascot3D').then(({ mountContactMascot3D }) => {
-            mountContactMascot3D(
-              contactLogoHost,
-              contactSection,
-              './tripo_convert_d4ce10d2-55d9-4093-944b-7692ec975245.glb'
-            );
-          });
-        }
-      },
-      { rootMargin: '650px' }
-    );
-    mascotIo.observe(contactSection);
-  }
+  // Load each mascot when the user approaches its section.
+  const mascotStages = [
+    ['contact-logo-3d-host', contactSection, './tripo_convert_d4ce10d2-55d9-4093-944b-7692ec975245.glb'],
+    ['impact-mascot-host', resultsSection, './tripo_convert_56f95a88-335a-48f9-835d-9620b349599d.glb'],
+  ] as const;
 
-  let lightKnotCtrl: LightKnotController | null = null;
-  const knotHostEl = document.getElementById('h33-knot-host');
-  if (knotHostEl) {
-    let knotMounted = false;
-    const knotIo = new IntersectionObserver(
+  for (const [hostId, section, mascotUrl] of mascotStages) {
+    const host = document.getElementById(hostId);
+    if (!host) continue;
+
+    const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !knotMounted) {
-          knotMounted = true;
-          knotIo.disconnect();
-          import('./three/LightKnotHero33').then(({ mountLightKnotHero33 }) => {
-            lightKnotCtrl = mountLightKnotHero33(knotHostEl);
-          });
-        }
+        if (!entries[0]?.isIntersecting) return;
+        observer.disconnect();
+        import('./three/ContactMascot3D').then(({ mountContactMascot3D }) => {
+          mountContactMascot3D(host, section, mascotUrl);
+        });
       },
       { rootMargin: '650px' }
     );
-    knotIo.observe(knotHostEl);
+    observer.observe(host);
   }
 
   // 5b. Lazy-Mount DEPLOY-blue WebGL Venom liquid button effect on pointer devices (skip on touch phones for 0 GPU overhead)
@@ -765,7 +743,6 @@ function bootstrap() {
     const damp = reduced ? 1 : 1 - Math.exp(-dt * 6.2);
     const mobileMoving = mobileScroll.update(damp);
     const impact = impactScroll.update(damp);
-    lightKnotCtrl?.setScrollProgress(impact.turn);
     const diffSum =
       Math.abs(targetHeroP - smoothHeroP) +
       Math.abs(targetAnimP - smoothAnimP) +

@@ -109,12 +109,13 @@ export function mountContactMascot3D(
   contactShadow.position.set(0, BASE_Y_OFFSET + 0.002, 0);
   scene.add(contactShadow);
 
-  // Mascot pivot — keeps the model 100% "as it is" (zero bone deformation) and animates ONLY whole-character jumps & turns
+  // Apply whole-character motion outside the model’s animation hierarchy.
   const mascotPivot = new THREE.Group();
   mascotPivot.position.set(0, BASE_Y_OFFSET, 0);
   scene.add(mascotPivot);
 
   let loaded = false;
+  let mixer: THREE.AnimationMixer | undefined;
 
   const loader = new GLTFLoader();
   loader.load(
@@ -136,6 +137,11 @@ export function mountContactMascot3D(
       root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
       root.rotation.set(0, 0, 0);
       mascotPivot.add(root);
+      const [clip] = gltf.animations;
+      if (clip) {
+        mixer = new THREE.AnimationMixer(root);
+        mixer.clipAction(clip).play();
+      }
       loaded = true;
     },
     undefined,
@@ -170,7 +176,7 @@ export function mountContactMascot3D(
 
   // Clicking the mascot triggers an energetic 360-degree spin jump
   const onClick = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (mixer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     spinBonus += Math.PI * 2;
     if (cyclePhase < 0.45 || cyclePhase > 0.9) {
       cyclePhase = 0.46;
@@ -232,6 +238,12 @@ export function mountContactMascot3D(
       return;
     }
 
+    if (mixer) {
+      mixer.update(dt);
+      renderer!.render(scene, camera);
+      return;
+    }
+
     // Advance hop-and-turn rhythm (~2.2s per cycle, slightly livelier while scrolling)
     const speed = 0.45 + dampedVelocity * 0.28;
     const prevPhase = cyclePhase;
@@ -279,6 +291,7 @@ export function mountContactMascot3D(
   return {
     destroy() {
       window.cancelAnimationFrame(rafId);
+      mixer?.stopAllAction();
       st.kill();
       visIo.disconnect();
       ro.disconnect();
