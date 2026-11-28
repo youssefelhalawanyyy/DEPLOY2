@@ -40,7 +40,7 @@ export interface PortfolioProject {
   ctaLabel: string;
   screens: PortfolioScreen[];
   liveUrl?: string;
-  walkthrough?: string;
+  walkthrough?: { src: string; duration: string };
 }
 
 export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
@@ -212,7 +212,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       'EN / AR RTL',
     ],
     ctaLabel: 'Scope an e-commerce build',
-    walkthrough: './portfolio/armia/walkthrough.mp4',
+    walkthrough: { src: './portfolio/armia/walkthrough.mp4', duration: '0:50' },
     screens: [
       {
         label: 'Atelier Storefront',
@@ -370,7 +370,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     stack: ['Next.js', 'English and Arabic localization', 'Responsive layout'],
     ctaLabel: 'Scope a company website',
     liveUrl: 'https://mgseg.org',
-    walkthrough: './portfolio/mgs/walkthrough.mp4',
+    walkthrough: { src: './portfolio/mgs/walkthrough.mp4', duration: '0:36' },
     screens: [
       { label: 'English homepage', tag: 'ENGLISH', caption: 'English landing page with an overview of MGS Industrial and links to its services.', src: './portfolio/mgs/home-en.webp' },
       { label: 'Arabic homepage', tag: 'ARABIC', caption: 'Arabic landing page with right-to-left navigation, typography, and layout.', src: './portfolio/mgs/home-ar.webp' },

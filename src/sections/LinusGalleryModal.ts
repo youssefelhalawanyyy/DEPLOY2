@@ -296,9 +296,21 @@ function buildHero51ProjectMarkup(projectIdx: number, wallPaused: boolean): stri
 
         <!-- Section 04: Scroll Stack Annotated Screen Exhibition -->
         ${project.walkthrough ? `
-          <section class="h51-walkthrough" aria-label="${project.tabTitle} website walkthrough">
-            <h2>Website walkthrough</h2>
-            <video controls playsinline preload="none" poster="${firstScreen.src}" src="${project.walkthrough}"></video>
+          <section class="h51-walkthrough" aria-labelledby="h51-walkthrough-title">
+            <header class="h51-walkthrough-header">
+              <h2 id="h51-walkthrough-title">Website walkthrough</h2>
+              <span aria-label="Duration ${project.walkthrough.duration}">${project.walkthrough.duration}</span>
+            </header>
+            <video
+              aria-label="${project.tabTitle} website walkthrough"
+              width="1440"
+              height="900"
+              controls
+              playsinline
+              preload="none"
+              poster="${firstScreen.webp ?? firstScreen.src}"
+              src="${project.walkthrough.src}"
+            ></video>
           </section>
         ` : ''}
         <div class="h51-screens-block" id="h51-exhibition-block">
@@ -671,6 +683,7 @@ export function initLinusGalleryModal(
     currentProjectIdx = ((idx % count) + count) % count;
     lastInspectedIdx = 0;
     closeZoom();
+    contentHost.querySelector('video')?.pause();
     contentHost.innerHTML = buildHero51ProjectMarkup(currentProjectIdx, wallPaused);
     dialog.scrollTop = 0;
     targetTiltX = 0;
@@ -752,6 +765,7 @@ export function initLinusGalleryModal(
   });
 
   dialog.addEventListener('close', () => {
+    contentHost.querySelector('video')?.pause();
     window.cancelAnimationFrame(tiltRaf);
     stackCleanup?.();
     stackCleanup = null;
