@@ -31,7 +31,7 @@ export interface PortfolioProject {
   summary: string;
   challenge: string;
   renderMode: 'framed-ui' | 'poster';
-  posterTheme: 'erp' | 'atelier' | 'pos';
+  posterTheme: 'erp' | 'atelier' | 'pos' | 'industrial';
   rotationDirection: 'left' | 'right';
   duration: number;
   metrics: PortfolioMetric[];
@@ -39,6 +39,8 @@ export interface PortfolioProject {
   stack: string[];
   ctaLabel: string;
   screens: PortfolioScreen[];
+  liveUrl?: string;
+  walkthrough?: string;
 }
 
 export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
@@ -210,6 +212,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       'EN / AR RTL',
     ],
     ctaLabel: 'Scope an e-commerce build',
+    walkthrough: './portfolio/armia/walkthrough.mp4',
     screens: [
       {
         label: 'Atelier Storefront',
@@ -330,6 +333,50 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
         caption: 'Rapid cashier & manager PIN pad authentication tying every void, safe drop, and shift closeout to a verified operator.',
         src: './portfolio/fb-pos/login.png',
       },
+    ],
+  },
+  {
+    id: 'mgs',
+    tabNum: '04',
+    tabTitle: 'MGS Industrial',
+    tabSub: 'Corporate Website · EN / AR',
+    code: '§ 04 — BILINGUAL INDUSTRIAL WEBSITE',
+    statusPill: 'WEBSITE LIVE',
+    title: 'MGS Industrial.',
+    summary: 'An English and Arabic corporate website showcasing MGS Industrial’s manufacturing, fabrication, and equipment maintenance services.',
+    challenge: 'Give prospective clients in both languages a clear way to browse industrial capabilities, learn about the company, and get in touch.',
+    renderMode: 'framed-ui',
+    posterTheme: 'industrial',
+    rotationDirection: 'right',
+    duration: 34,
+    metrics: [
+      { value: 'EN / AR', label: 'Website Languages' },
+      { value: 'LTR / RTL', label: 'Localized Layouts' },
+    ],
+    features: [
+      {
+        title: 'English and Arabic navigation',
+        detail: 'The language switcher pairs left-to-right English pages with right-to-left Arabic layouts.',
+      },
+      {
+        title: 'Industrial service catalog',
+        detail: 'The site presents cable machinery, metal fabrication, CNC machining, and maintenance for pumps, valves, and compressors.',
+      },
+      {
+        title: 'Company profile and inquiries',
+        detail: 'Visitors can explore the company timeline and team, then reach MGS through the contact section or WhatsApp.',
+      },
+    ],
+    stack: ['Next.js', 'English and Arabic localization', 'Responsive layout'],
+    ctaLabel: 'Scope a company website',
+    liveUrl: 'https://mgseg.org',
+    walkthrough: './portfolio/mgs/walkthrough.mp4',
+    screens: [
+      { label: 'English homepage', tag: 'ENGLISH', caption: 'English landing page with an overview of MGS Industrial and links to its services.', src: './portfolio/mgs/home-en.webp' },
+      { label: 'Arabic homepage', tag: 'ARABIC', caption: 'Arabic landing page with right-to-left navigation, typography, and layout.', src: './portfolio/mgs/home-ar.webp' },
+      { label: 'Company timeline', tag: 'ABOUT', caption: 'The Journey of Success section presents milestones in the company’s development.', src: './portfolio/mgs/company-timeline.webp' },
+      { label: 'Industrial services', tag: 'SERVICES', caption: 'The service catalog opens with cable machinery manufacturing and links to other industrial capabilities.', src: './portfolio/mgs/industrial-services.webp' },
+      { label: 'Team and expertise', tag: 'TEAM', caption: 'The Human Capital section introduces the team and shares a leadership message.', src: './portfolio/mgs/team.webp' },
     ],
   },
 ];

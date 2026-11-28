@@ -2777,8 +2777,14 @@ button {
 
 .results-cases-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+}
+
+@media (min-width: 1200px) {
+  .results-cases-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .case-card {
@@ -6752,4 +6758,16 @@ button.h51-stack-media {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+.h51-walkthrough {
+  margin-block: clamp(2rem, 6vw, 5rem);
+}
+
+.h51-walkthrough video {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  margin-block-start: 1rem;
+  background: #101010;
 }

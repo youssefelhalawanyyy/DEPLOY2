@@ -542,6 +542,12 @@ export const SITE_CONFIG: SiteConfig = {
         summary: 'Touch POS terminal, kitchen sync & live profit telemetry.',
         pill: 'SAAS · LIVE',
       },
+      {
+        client: 'MGS INDUSTRIAL',
+        city: 'BILINGUAL WEBSITE',
+        summary: 'English and Arabic company site for industrial manufacturing, fabrication, and maintenance services.',
+        pill: 'WEBSITE · LIVE',
+      },
     ],
     footnote: '',
   },

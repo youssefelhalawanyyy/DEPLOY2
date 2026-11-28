@@ -222,11 +222,16 @@ function buildHero51ProjectMarkup(projectIdx: number, wallPaused: boolean): stri
 
         <div class="h51-stagger h51-s6 h51-hero-actions">
           <button type="button" class="h51-primary-btn" data-lr-scroll-info>
-            Explore architecture &amp; all ${project.screens.length} screens <span aria-hidden="true">&darr;</span>
+            ${project.walkthrough ? 'Explore the walkthrough and' : 'Explore architecture &amp;'} all ${project.screens.length} screens <span aria-hidden="true">&darr;</span>
           </button>
           <button type="button" class="h51-secondary-btn" data-lr-start-project>
             ${project.ctaLabel} <span aria-hidden="true">&rarr;</span>
           </button>
+          ${project.liveUrl ? `
+            <a class="h51-secondary-btn" href="${project.liveUrl}" target="_blank" rel="noopener noreferrer">
+              Visit live website <span aria-hidden="true">&#8599;</span>
+            </a>
+          ` : ''}
         </div>
       </div>
 
@@ -290,6 +295,12 @@ function buildHero51ProjectMarkup(projectIdx: number, wallPaused: boolean): stri
         </div>
 
         <!-- Section 04: Scroll Stack Annotated Screen Exhibition -->
+        ${project.walkthrough ? `
+          <section class="h51-walkthrough" aria-label="${project.tabTitle} website walkthrough">
+            <h2>Website walkthrough</h2>
+            <video controls playsinline preload="none" poster="${firstScreen.src}" src="${project.walkthrough}"></video>
+          </section>
+        ` : ''}
         <div class="h51-screens-block" id="h51-exhibition-block">
           <div class="h51-section-head h51-exhibition-head">
             <div>
@@ -796,7 +807,8 @@ export function initLinusGalleryModal(
     }
 
     if (target.closest('[data-lr-scroll-info]')) {
-      const infoEl = dialog.querySelector<HTMLElement>('#lr-information-block');
+      const infoEl = dialog.querySelector<HTMLElement>('.h51-walkthrough') ??
+        dialog.querySelector<HTMLElement>('#lr-information-block');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       infoEl?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       return;
