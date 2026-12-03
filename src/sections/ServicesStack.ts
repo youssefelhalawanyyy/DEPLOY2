@@ -40,7 +40,7 @@ export interface PortfolioProject {
   ctaLabel: string;
   screens: PortfolioScreen[];
   liveUrl?: string;
-  walkthrough?: { src: string; duration: string };
+  film: { src: string; duration: string; label: 'Walkthrough' | 'Screen reel' };
 }
 
 export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
@@ -95,6 +95,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       'Automated Payroll',
     ],
     ctaLabel: 'Scope a custom ERP',
+    film: { src: './portfolio/anh/screen-reel.mp4', duration: '0:16', label: 'Screen reel' },
     screens: [
       {
         label: 'Executive Hub',
@@ -212,7 +213,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       'EN / AR RTL',
     ],
     ctaLabel: 'Scope an e-commerce build',
-    walkthrough: { src: './portfolio/armia/walkthrough.mp4', duration: '0:50' },
+    film: { src: './portfolio/armia/walkthrough.mp4', duration: '0:50', label: 'Walkthrough' },
     screens: [
       {
         label: 'Atelier Storefront',
@@ -300,6 +301,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
       'Live Profit Telemetry',
     ],
     ctaLabel: 'Scope a SaaS / POS system',
+    film: { src: './portfolio/fb-pos/screen-reel.mp4', duration: '0:16', label: 'Screen reel' },
     screens: [
       {
         label: 'POS Terminal',
@@ -370,7 +372,7 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     stack: ['Next.js', 'English and Arabic localization', 'Responsive layout'],
     ctaLabel: 'Scope a company website',
     liveUrl: 'https://mgseg.org',
-    walkthrough: { src: './portfolio/mgs/walkthrough.mp4', duration: '0:36' },
+    film: { src: './portfolio/mgs/walkthrough.mp4', duration: '0:36', label: 'Walkthrough' },
     screens: [
       { label: 'English homepage', tag: 'ENGLISH', caption: 'English landing page with an overview of MGS Industrial and links to its services.', src: './portfolio/mgs/home-en.webp' },
       { label: 'Arabic homepage', tag: 'ARABIC', caption: 'Arabic landing page with right-to-left navigation, typography, and layout.', src: './portfolio/mgs/home-ar.webp' },
@@ -447,7 +449,7 @@ export function renderServicesHTML(): string {
                   id="pf-view-more-active"
                   data-open-lr-project="0"
                 >
-                  View more
+                  Open case study
                 </button>
                 <button type="button" class="btn-yellow-pill pf-compact-cta" data-open-audit>
                   <span id="pf-active-cta-label">${first.ctaLabel}</span> <span aria-hidden="true">&rarr;</span>

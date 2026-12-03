@@ -1,37 +1,18 @@
 import * as THREE from 'three';
 import type { PortfolioProject } from '../sections/ServicesStack';
-import { HardcoverBook } from './Book';
-import { createBookTextureSet, type BookTextureSet } from './spreadRenderers';
+import { COVER_HEIGHT, COVER_WIDTH, HardcoverBook } from './Book';
+import { createBookTextureSet } from './spreadRenderers';
 import {
   createBookScrollController,
-  type BookScrollController,
   type BookTimelineState,
 } from './useBookScroll';
 
-/**
- * Overhead Architectural Desk WebGL Scene (`src/book/Scene.ts`)
- *
- * - Camera: Top-down `[0, 8.5, 0.35]` looking at `[0, 0, 0]`, `fov: 32`
- *   (adaptively pulls back on narrow/portrait screens so the open spread fits cleanly).
- * - Desk Surface: Matte `#141416` architectural surface with procedural micro-noise grain.
- * - Studio Lighting:
- *   * Key light `[-4, 9, -3]` warm-neutral `5600K` casting `PCFSoftShadowMap` (`2048 × 2048`)
- *   * Rim fill `[5, 7, 4]` cool-neutral studio fill
- *   * Soft contact shadows under the book, brushed aluminum mechanical pencil, and wireless puck
- * - Desk Props (Left of Open Book):
- *   * Brushed Aluminum Mechanical Pencil (`x: -3.2, z: 0.4`, diagonal `-32°`, knurled grip, pocket clip)
- *   * Minimalist Circular Wireless Charging Puck (`x: -3.3, z: -0.95`, anodized dark disc + silver chamfer ring)
- */
-
 export interface BookDeskSceneController {
-  setProject: (project: PortfolioProject) => void;
-  jumpToChapter: (chapterOneBased: number) => void;
-  stepSpread: (dir: 1 | -1) => void;
-  setTargetProgress: (p: number, immediate?: boolean) => void;
-  getState: () => BookTimelineState;
+  setProject: (project: PortfolioProject, stage: number) => void;
+  goToStage: (stage: number) => void;
+  step: (direction: 1 | -1) => void;
   pause: () => void;
   resume: () => void;
-  dispose: () => void;
 }
 
 function createDeskGrainTextures(): {
@@ -350,7 +331,9 @@ function buildDeskProps(shadowBlobTex: THREE.Texture): {
 export function createBookDeskScene(
   hostEl: HTMLElement,
   initialProject: PortfolioProject,
-  onStateChange?: (state: BookTimelineState) => void
+  initialStage: number,
+  onStageChange: (stage: number) => void,
+  onFilmFrame: (frame: DOMRectReadOnly | null) => void
 ): BookDeskSceneController {
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const maxDpr = coarsePointer ? 1.5 : 2;
@@ -362,28 +345,26 @@ export function createBookDeskScene(
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'book3d-webgl-canvas';
-  hostEl.innerHTML = '';
+  renderer.domElement.setAttribute('aria-hidden', 'true');
   hostEl.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x141416);
 
-  const camera = new THREE.PerspectiveCamera(32, 16 / 10, 0.1, 40);
-  camera.position.set(0, 8.5, 0.35);
-  camera.lookAt(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 40);
+  camera.up.set(0, 0, -1);
 
   // ── Studio Lighting Rig ──
-  const hemiLight = new THREE.HemisphereLight(0xf6f7fb, 0x1a1a20, 0.72);
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x64606a, 1.42);
   scene.add(hemiLight);
 
-  // Soft studio key light from top-left (`[-4, 9, -3]`, warm-neutral `5600K`)
-  const keyLight = new THREE.DirectionalLight(0xfffaf2, 2.05);
-  keyLight.position.set(-4, 9, -3);
+  // Soft studio key light from above and to the left
+  const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.23);
+  keyLight.position.set(-3.2, 10.5, -1.8);
   keyLight.castShadow = true;
   const shadowRes = coarsePointer ? 1024 : 2048;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
@@ -393,12 +374,13 @@ export function createBookDeskScene(
   keyLight.shadow.camera.right = 4.5;
   keyLight.shadow.camera.top = 3.2;
   keyLight.shadow.camera.bottom = -3.2;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.bias = -0.00025;
+  keyLight.shadow.normalBias = 0.012;
   keyLight.shadow.radius = 3.5;
   scene.add(keyLight);
 
   // Subtle rim fill from top-right (`[5, 7, 4]`)
-  const rimLight = new THREE.DirectionalLight(0xdce6ff, 0.68);
+  const rimLight = new THREE.DirectionalLight(0xe4edff, 0.52);
   rimLight.position.set(5, 7, 4);
   scene.add(rimLight);
 
@@ -432,158 +414,121 @@ export function createBookDeskScene(
 
   // ── Minimalist Left Desk Props ──
   const deskProps = buildDeskProps(shadowBlobTex);
+  deskProps.group.position.x = -0.08;
   scene.add(deskProps.group);
 
-  // ── High-DPI Spread Textures + 3D Hardcover Book ──
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   let needsRender = true;
-
-  const textures: BookTextureSet = createBookTextureSet(initialProject, maxAniso, () => {
+  const makeTextures = (project: PortfolioProject) => createBookTextureSet(project, maxAniso, () => {
     needsRender = true;
   });
-
-  const book = new HardcoverBook(textures);
+  let currentProject = initialProject;
+  let textures = makeTextures(currentProject);
+  let book = new HardcoverBook(textures);
   scene.add(book.root);
 
-  const scrollCtrl: BookScrollController = createBookScrollController(hostEl, (st) => {
-    needsRender = true;
-    onStateChange?.(st);
-  });
+  const scroll = createBookScrollController(renderer.domElement, textures.sheets.length);
+  scroll.setTarget(initialStage);
+  book.bindPointerInteractions(renderer.domElement, camera, scroll);
 
-  book.bindPointerInteractions(renderer.domElement, camera, scrollCtrl);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let frameWidth = 1;
+  let frameHeight = 1;
 
-  // ── Responsive Overhead Framing (keeps open book + props visible on narrow/mobile screens) ──
-  const updateCameraAndSize = () => {
-    const w = Math.max(1, hostEl.clientWidth || window.innerWidth);
-    const h = Math.max(1, hostEl.clientHeight || window.innerHeight);
-    renderer.setSize(w, h, false);
+  const updateCamera = (state: BookTimelineState) => {
+    const open = state.frontCoverTurn;
+    const filmStage = textures.sheets.length + 1;
+    const filmFocus = THREE.MathUtils.smoothstep(state.progress, filmStage - 0.85, filmStage - 0.07);
+    const singlePage = frameWidth < 760 && frameWidth / frameHeight < 1.5;
+    const focus = singlePage ? 1 : filmFocus;
+    const openWidth = THREE.MathUtils.lerp(COVER_WIDTH * 2, COVER_WIDTH + 0.12, focus);
+    const bookWidth = THREE.MathUtils.lerp(COVER_WIDTH, openWidth, open);
+    const margin = THREE.MathUtils.lerp(0.72, 0.15, focus);
+    const activeTurn = state.sheetTurns.find((turn) => turn > 0 && turn < 1) ?? 0;
+    const lift = Math.sin(Math.PI * activeTurn) ** 2 * (1 - filmFocus);
+    const minimumHeight = COVER_HEIGHT + 0.64;
+    const worldHeight = Math.max((bookWidth + margin) / camera.aspect, minimumHeight) + 0.56 * lift;
+    const distance = worldHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const centerX = COVER_WIDTH * 0.5 * open * focus;
+    const pitch = (0.194 - 0.084 * lift) * (1 - filmFocus);
+    camera.position.set(centerX, distance * Math.cos(pitch), distance * Math.sin(pitch));
+    camera.lookAt(centerX, 0, 0);
+    deskProps.group.visible = !singlePage && minimumHeight * camera.aspect > 6.15;
+  };
 
-    const aspect = w / h;
-    camera.aspect = aspect;
-
-    if (aspect >= 1.38) {
-      camera.fov = 32;
-      camera.position.set(0, 8.5, 0.35);
-      camera.lookAt(0, 0, 0);
-      deskProps.group.visible = true;
-    } else if (aspect >= 0.95) {
-      // Tablet / narrow desktop: pull camera smoothly up so full 4.86w open spread stays framed
-      const scale = 1.38 / aspect;
-      camera.fov = 32;
-      camera.position.set(0.18, 8.5 * scale, 0.35 * scale);
-      camera.lookAt(0.18, 0, 0.04);
-      deskProps.group.visible = aspect > 1.12;
-    } else {
-      // Mobile portrait: frame the open spread heroically across the width
-      const scale = Math.min(2.35, 1.24 / Math.max(0.48, aspect));
-      camera.fov = 35;
-      camera.position.set(0.32, 8.2 * scale, 0.38 * scale);
-      camera.lookAt(0.32, 0, 0.05);
-      deskProps.group.visible = false;
-    }
-
+  const resize = () => {
+    frameWidth = Math.max(1, hostEl.clientWidth);
+    frameHeight = Math.max(1, hostEl.clientHeight);
+    renderer.setSize(frameWidth, frameHeight, false);
+    camera.aspect = frameWidth / frameHeight;
     camera.updateProjectionMatrix();
     needsRender = true;
   };
+  const observer = new ResizeObserver(resize);
+  observer.observe(hostEl);
+  resize();
 
-  const resizeObserver = new ResizeObserver(updateCameraAndSize);
-  resizeObserver.observe(hostEl);
-  updateCameraAndSize();
-
-  // ── Render Loop (60–120fps during motion, sleeps cleanly when spring settles) ──
   let rafId = 0;
   let paused = false;
   let lastTime = performance.now();
-  let lastStage = -1;
-  let lastClosed = true;
+  let lastProgress = -1;
+  let lastStage = initialStage;
 
   const animate = (now: number) => {
-    if (paused) return;
     rafId = window.requestAnimationFrame(animate);
-
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    const state = scroll.tick((now - lastTime) / 1000, reducedMotion.matches);
     lastTime = now;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const prevProgress = scrollCtrl.getState().progress;
-    const state = scrollCtrl.tick(dt, reducedMotion);
-
-    const moving =
-      Math.abs(state.progress - prevProgress) > 0.00004 ||
-      Math.abs(state.velocity) > 0.0004 ||
-      Math.abs(scrollCtrl.getRawProgress() - state.progress) > 0.0002;
-
-    if (moving || needsRender) {
+    if (needsRender || lastProgress !== state.progress) {
       book.update(state);
-
-      // Keep soft contact shadow anchored & scaled to open vs closed book footprint
-      const openAmt = Math.max(0, Math.min(1, state.frontCoverTurn - state.backCoverTurn));
-      bookContactShadow.position.x = book.root.position.x + (1 - openAmt) * (state.progress < 0.5 ? 1.2 : -1.2);
-      bookContactShadow.position.z = book.root.position.z + 0.04;
-      bookContactShadow.scale.set(1 + openAmt * 0.78, 1, 1);
-
+      updateCamera(state);
+      const open = state.frontCoverTurn;
+      bookContactShadow.position.set(0, 0.003, 0.08);
+      bookContactShadow.scale.x = 1 + open * 0.85;
       renderer.render(scene, camera);
+      const filmStage = textures.sheets.length + 1;
+      const filmVisible = scroll.getTarget() === filmStage && state.progress >= filmStage - 0.012;
+      onFilmFrame(filmVisible ? book.projectFilmFrame(camera, frameWidth, frameHeight) : null);
+      lastProgress = state.progress;
       needsRender = false;
+    }
 
-      if (state.activeStage !== lastStage || state.isClosedState !== lastClosed) {
-        lastStage = state.activeStage;
-        lastClosed = state.isClosedState;
-        onStateChange?.(state);
-      }
+    if (lastStage !== state.activeStage && state.activeStage === Math.round(scroll.getTarget())) {
+      lastStage = state.activeStage;
+      onStageChange(lastStage);
     }
   };
-
-  // Emit initial closed state immediately
-  onStateChange?.(scrollCtrl.getState());
   rafId = window.requestAnimationFrame(animate);
 
   return {
-    setProject: (project: PortfolioProject) => {
-      textures.setProject(project);
-      scrollCtrl.setTargetProgress(0, false);
+    setProject(project, stage) {
+      if (project !== currentProject) {
+        currentProject = project;
+        scene.remove(book.root);
+        book.dispose();
+        textures.dispose();
+        textures = makeTextures(project);
+        book = new HardcoverBook(textures);
+        scene.add(book.root);
+        book.bindPointerInteractions(renderer.domElement, camera, scroll);
+      }
+      scroll.reset(textures.sheets.length);
+      scroll.setTarget(stage);
+      lastStage = stage;
       needsRender = true;
     },
-    jumpToChapter: (chapterOneBased: number) => {
-      scrollCtrl.jumpToChapter(chapterOneBased);
-      needsRender = true;
-    },
-    stepSpread: (dir: 1 | -1) => {
-      scrollCtrl.stepSpread(dir);
-      needsRender = true;
-    },
-    setTargetProgress: (p: number, immediate?: boolean) => {
-      scrollCtrl.setTargetProgress(p, immediate);
-      needsRender = true;
-    },
-    getState: () => scrollCtrl.getState(),
-    pause: () => {
+    goToStage: scroll.setTarget,
+    step: scroll.step,
+    pause() {
       paused = true;
       window.cancelAnimationFrame(rafId);
     },
-    resume: () => {
+    resume() {
       if (!paused) return;
       paused = false;
       lastTime = performance.now();
-      needsRender = true;
+      resize();
       rafId = window.requestAnimationFrame(animate);
-    },
-    dispose: () => {
-      paused = true;
-      window.cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      scrollCtrl.destroy();
-      book.dispose();
-      textures.dispose();
-      deskProps.dispose();
-      deskGeo.dispose();
-      deskMat.dispose();
-      deskTextures.map.dispose();
-      deskTextures.roughnessMap.dispose();
-      bookShadowGeo.dispose();
-      bookShadowMat.dispose();
-      shadowBlobTex.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
     },
   };
 }

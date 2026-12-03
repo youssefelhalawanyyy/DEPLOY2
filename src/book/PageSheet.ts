@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * High-Subdivision Deformable Double-Sided Page / Hardcover Sheet (64 × 40 segments)
+ * Deformable double-sided page or hardcover board
  *
  * Local origin `(x = 0, y = 0, z = 0)` sits directly on the spine hinge crease.
  * - `turnProgress = 0` -> sheet rests on the right side (`+X`), Front texture facing `+Y`
@@ -49,6 +49,7 @@ export class PageSheet {
   private lastTurn = -1;
   private lastVel = -999;
   private lastPeel = -999;
+  private lastFlex = -1;
 
   constructor(opts: PageSheetOptions) {
     this.width = opts.width;
@@ -159,19 +160,21 @@ export class PageSheet {
     const frontMat = new THREE.MeshStandardMaterial({
       map: opts.frontTexture,
       roughness,
-      metalness: this.isCover ? 0.06 : 0.01,
+      metalness: this.isCover ? 0.045 : 0,
       side: THREE.FrontSide,
     });
 
     const backMat = new THREE.MeshStandardMaterial({
       map: opts.backTexture,
       roughness: this.isCover ? 0.74 : roughness,
-      metalness: 0.01,
+      metalness: 0,
       side: THREE.FrontSide,
     });
 
     this.frontMesh = new THREE.Mesh(frontGeo, frontMat);
     this.backMesh = new THREE.Mesh(backGeo, backMat);
+    this.frontMesh.frustumCulled = false;
+    this.backMesh.frustumCulled = false;
     this.frontMesh.castShadow = true;
     this.frontMesh.receiveShadow = true;
     this.backMesh.castShadow = true;
@@ -211,100 +214,102 @@ export class PageSheet {
       });
 
       this.edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+      this.edgeMesh.frustumCulled = false;
       this.edgeMesh.castShadow = true;
       this.edgeMesh.receiveShadow = true;
       this.group.add(this.edgeMesh);
     }
 
-    this.update(0, 0, 0, true);
+    this.update(0);
   }
 
-  public setTextures(front: THREE.Texture, back: THREE.Texture): void {
-    this.frontMesh.material.map = front;
-    this.backMesh.material.map = back;
-    this.frontMesh.material.needsUpdate = true;
-    this.backMesh.material.needsUpdate = true;
-  }
-
-  public update(turnProgress: number, velocity = 0, peelBias = 0, force = false): void {
+  public update(turnProgress: number, velocity = 0, peelBias = 0, flex = 0): void {
     const t = clamp(turnProgress, 0, 1);
-    const vel = clamp(velocity, -2.2, 2.2);
+    const rotating = t > 0 && t < 1;
+    const vel = rotating ? clamp(velocity / 4, -1, 1) : 0;
+    const corner = rotating ? peelBias : 0;
 
     if (
-      !force &&
       Math.abs(t - this.lastTurn) < 0.00015 &&
       Math.abs(vel - this.lastVel) < 0.002 &&
-      Math.abs(peelBias - this.lastPeel) < 0.002
+      Math.abs(corner - this.lastPeel) < 0.002 &&
+      Math.abs(flex - this.lastFlex) < 0.002
     ) {
       return;
     }
 
     this.lastTurn = t;
     this.lastVel = vel;
-    this.lastPeel = peelBias;
+    this.lastPeel = corner;
+    this.lastFlex = flex;
 
-    const thetaBase = t * Math.PI;
-    const curl = Math.sin(thetaBase);
+    const hingeAngle = t * Math.PI;
+    const lift = rotating ? Math.sin(hingeAngle) : 0;
+    const bend = Math.pow(lift, 0.8);
+    const edgeRoll = 1.55 * (1 - 2 * t) + 0.66 * Math.sin(2 * hingeAngle + 0.55);
     const cols = this.segX + 1;
     const rows = this.segZ + 1;
-    const total = cols * rows;
-
     const fArr = this.frontPos.array as Float32Array;
     const bArr = this.backPos.array as Float32Array;
 
-    for (let i = 0; i < total; i++) {
-      const u = this.restU[i];
-      const v = this.restV[i];
-      const r = this.restR[i];
-      const z0 = this.restZ[i];
+    for (let row = 0; row < rows; row++) {
+      let foldedX = 0;
+      let foldedY = 0;
+      let lastRadius = 0;
+      let lastCos = Math.cos(hingeAngle);
+      let lastSin = Math.sin(hingeAngle);
 
-      let xMid: number;
-      let yMid: number;
-      let nx: number;
-      let ny: number;
+      for (let col = 0; col < cols; col++) {
+        const i = row * cols + col;
+        const u = this.restU[i];
+        const v = this.restV[i];
+        const radius = this.restR[i];
+        let x: number;
+        let y: number;
+        let z = this.restZ[i];
+        let cos: number;
+        let sin: number;
 
-      if (this.isCover) {
-        // Rigid architectural hardcover board with subtle 0.04 hinge flex
-        const theta = clamp(thetaBase - curl * u * 0.035, 0, Math.PI);
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-        xMid = r * cosT;
-        yMid = Math.max(0, r * sinT);
-        nx = -sinT;
-        ny = cosT;
-      } else {
-        // Organic S-curve paper flex + diagonal corner wave + resting spine-rise gutter
-        const cornerWave = (v - 0.5) * peelBias * 0.24 + (1 - v) * 0.045;
-        const lagAngle =
-          curl *
-          (Math.sin(u * Math.PI) * 0.22 - u * u * 0.14 - vel * u * 0.09 + cornerWave * u);
+        if (this.isCover) {
+          const angle = hingeAngle - lift * u * 0.025;
+          cos = Math.cos(angle);
+          sin = Math.sin(angle);
+          x = radius * cos;
+          y = radius * sin;
+        } else {
+          const roll = clamp((u - 0.14) / 0.86, 0, 1);
+          const outer = roll * roll * (3 - 2 * roll);
+          const diagonal = (0.5 - v) * (0.52 - corner * 1.18);
+          const angle = clamp(
+            hingeAngle + bend * (outer * (edgeRoll + diagonal - vel * 0.18)),
+            0,
+            Math.PI
+          );
+          cos = Math.cos(angle);
+          sin = Math.sin(angle);
 
-        const theta = clamp(thetaBase + lagAngle, 0.0005 * curl, Math.PI - 0.0005 * curl);
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
+          // Integrate the tangent across each row so the leaf keeps its length as it curls.
+          const segment = (radius - lastRadius) * 0.5;
+          foldedX += segment * (lastCos + cos);
+          foldedY += segment * (lastSin + sin);
+          lastRadius = radius;
+          lastCos = cos;
+          lastSin = sin;
+          const gutter = Math.sin(Math.PI * u) * 0.026 * (1 - lift) * flex;
+          const edgeRipple = (v - 0.5) * outer * lift * (0.026 + 0.036 * corner);
+          x = foldedX;
+          y = foldedY + gutter + edgeRipple;
+          z += (v - 0.5) * outer * lift * 0.045;
+        }
 
-        // Spec S-curve paper arch + resting gutter rise near center spine
-        const paperArch =
-          (Math.sin(u * Math.PI) * 0.65 - u * u * 0.22) * curl +
-          vel * Math.sin(u * Math.PI) * 0.06 * curl;
-        const restGutter = Math.sin(u * Math.PI * 0.85) * 0.06 * (1 - curl);
-
-        xMid = r * cosT - sinT * paperArch * 0.18;
-        const rawY = r * sinT + paperArch * 0.62 + restGutter;
-        yMid = Math.max(restGutter * 0.35, rawY);
-
-        nx = -sinT;
-        ny = cosT;
+        const i3 = i * 3;
+        fArr[i3] = x - sin * this.halfThick;
+        fArr[i3 + 1] = y + cos * this.halfThick;
+        fArr[i3 + 2] = z;
+        bArr[i3] = x + sin * this.halfThick;
+        bArr[i3 + 1] = y - cos * this.halfThick;
+        bArr[i3 + 2] = z;
       }
-
-      const i3 = i * 3;
-      fArr[i3] = xMid + nx * this.halfThick;
-      fArr[i3 + 1] = yMid + ny * this.halfThick;
-      fArr[i3 + 2] = z0;
-
-      bArr[i3] = xMid - nx * this.halfThick;
-      bArr[i3 + 1] = yMid - ny * this.halfThick;
-      bArr[i3 + 2] = z0;
     }
 
     this.frontPos.needsUpdate = true;

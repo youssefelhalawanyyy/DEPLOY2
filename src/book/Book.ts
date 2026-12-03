@@ -1,451 +1,236 @@
 import * as THREE from 'three';
 import { PageSheet } from './PageSheet';
+import { BOOK_FILM_FRAME } from './layout';
 import type { BookTextureSet } from './spreadRenderers';
 import type { BookScrollController, BookTimelineState } from './useBookScroll';
-import { STAGE_STOPS } from './useBookScroll';
 
-/**
- * 3D Hardcover Portfolio Book Assembly + Direct Pointer Drag-to-Peel & Click-to-Flip
- *
- * Physical geometry & resting dimensions:
- * - Page leaf size: 2.38 × 1.68 world units (matches 2048 × 1440 aspect = 1.42:1)
- * - Hardcover boards: slightly overhanging 2.43 × 1.74 matte obsidian (#0B0B0D, roughness 0.78)
- * - Spine hinge strip: width 0.24 with subtle articulated crease & layered paper-block edges
- * - Centering choreography:
- *   * Closed Front (`progress = 0`): spine at `x = -1.21` -> closed book centered at `x = 0`
- *   * Open Spreads (`0.085..0.93`): spine at `x = +0.34` -> open 4.86w spread sits cleanly right of desk props
- *   * Closed End (`progress = 1`): spine at `x = +1.21` -> closed book (flipped left of spine) centered at `x = 0`!
- */
+export const COVER_WIDTH = 2.46;
+export const COVER_HEIGHT = 1.74;
+const PAGE_WIDTH = 2.40;
+const PAGE_HEIGHT = 1.68;
+const BOARD_Y = 0.026;
+const BOARD_THICKNESS = 0.039;
+const INSIDE_BACK_COVER_Y = BOARD_Y + BOARD_THICKNESS / 2;
+const PAGE_STEP = 0.006;
 
-const PAGE_W = 2.38;
-const PAGE_H = 1.68;
-const COVER_W = 2.43;
-const COVER_H = 1.74;
-
-const BASE_DESK_Y = 0.024;
-const LAYER_STEP_Y = 0.011; // Clean vertical stack separation across 8 turning layers (0..7)
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => {
-  const c = clamp(t, 0, 1);
-  return c * c * (3 - 2 * c);
-};
-
-function createPaperStackEdgeTexture(): THREE.CanvasTexture {
+function createPaperEdgeTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 256;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-
-  for (let y = 0; y < 256; y++) {
-    const band = y % 6;
-    if (band < 4) {
-      const shade = 224 + Math.round(Math.sin(y * 0.7) * 8);
-      ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade + 4})`;
-    } else {
-      ctx.fillStyle = '#23232A';
-    }
-    ctx.fillRect(0, y, 64, 1);
+  for (let y = 0; y < canvas.height; y++) {
+    ctx.fillStyle = y % 10 < 2 ? '#b5a892' : y % 4 === 0 ? '#dfd4bb' : '#eae0c9';
+    ctx.fillRect(0, y, canvas.width, 1);
   }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 3);
-  return tex;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 export class HardcoverBook {
-  public readonly root = new THREE.Group();
-
+  readonly root = new THREE.Group();
   private readonly frontCover: PageSheet;
-  private readonly innerSheets: PageSheet[] = [];
   private readonly backCover: PageSheet;
+  private readonly sheets: PageSheet[];
+  private readonly rightStack: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;
+  private readonly leftStack: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;
+  private readonly spine: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  private readonly paperEdge = createPaperEdgeTexture();
+  private cleanupPointer?: () => void;
+  private peel = 0;
+  private targetPeel = 0;
 
-  private readonly spineMesh: THREE.Mesh;
-  private readonly gutterShadowMesh: THREE.Mesh;
-  private readonly rightPaperBlock: THREE.Mesh;
-  private readonly leftPaperBlock: THREE.Mesh;
-  private readonly stackEdgeTex: THREE.CanvasTexture;
-
-  private peelBias = 0;
-  private targetPeelBias = 0;
-
-  private readonly raycaster = new THREE.Raycaster();
-  private readonly pointerNDC = new THREE.Vector2();
-  private readonly deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06);
-  private readonly hitPoint = new THREE.Vector3();
-
-  private cleanupPointer: (() => void) | null = null;
-
-  constructor(private textures: BookTextureSet) {
-    // Layer 0: Front Cover
-    this.frontCover = new PageSheet({
-      width: COVER_W,
-      height: COVER_H,
-      segX: 40,
-      segZ: 28,
-      frontTexture: textures.frontCoverOuter,
-      backTexture: textures.frontCoverInner,
+  constructor(textures: BookTextureSet) {
+    const cover = (frontTexture: THREE.Texture, backTexture: THREE.Texture) => new PageSheet({
+      width: COVER_WIDTH,
+      height: COVER_HEIGHT,
+      segX: 32,
+      segZ: 24,
+      frontTexture,
+      backTexture,
       isCover: true,
-      thickness: 0.032,
-      roughness: 0.78,
-      edgeColor: 0x0b0b0d,
+      thickness: BOARD_THICKNESS,
+      edgeColor: 0x19232a,
     });
-    this.root.add(this.frontCover.group);
 
-    // Layers 1..6: Six high-subdivision (64 × 40) curved double-sided paper leaves
-    for (let i = 0; i < 6; i++) {
-      const sheet = new PageSheet({
-        width: PAGE_W,
-        height: PAGE_H,
-        segX: 64,
-        segZ: 40,
-        frontTexture: textures.sheets[i].front,
-        backTexture: textures.sheets[i].back,
-        isCover: false,
-        thickness: 0.0024,
-        roughness: 0.65,
-      });
-      this.innerSheets.push(sheet);
-      this.root.add(sheet.group);
+    this.frontCover = cover(textures.frontCoverOuter, textures.frontCoverInner);
+    this.backCover = cover(textures.backCoverInner, textures.backCoverOuter);
+    this.backCover.group.position.y = BOARD_Y;
+    this.sheets = textures.sheets.map(({ front, back }) => new PageSheet({
+      width: PAGE_WIDTH,
+      height: PAGE_HEIGHT,
+      segX: 42,
+      segZ: 26,
+      frontTexture: front,
+      backTexture: back,
+    }));
+
+    const stackGeometry = new THREE.BoxGeometry(PAGE_WIDTH - 0.08, 1, PAGE_HEIGHT - 0.08);
+    const stackMaterial = new THREE.MeshStandardMaterial({ map: this.paperEdge, roughness: 0.93 });
+    this.rightStack = new THREE.Mesh(stackGeometry, stackMaterial);
+    this.leftStack = new THREE.Mesh(stackGeometry, stackMaterial);
+
+    const spineGeometry = new THREE.CylinderGeometry(0.052, 0.052, COVER_HEIGHT - 0.025, 24);
+    spineGeometry.rotateX(Math.PI / 2);
+    spineGeometry.scale(0.69, 1.5, 1);
+    const spineMaterial = new THREE.MeshStandardMaterial({ color: 0x1d282f, roughness: 0.95 });
+    this.spine = new THREE.Mesh(spineGeometry, spineMaterial);
+    this.spine.position.set(0, BOARD_Y + BOARD_THICKNESS / 2, 0);
+
+    for (const part of [this.spine, this.leftStack, this.rightStack]) {
+      part.castShadow = part.receiveShadow = true;
     }
-
-    // Layer 7: Back Cover
-    this.backCover = new PageSheet({
-      width: COVER_W,
-      height: COVER_H,
-      segX: 40,
-      segZ: 28,
-      frontTexture: textures.backCoverInner,
-      backTexture: textures.backCoverOuter,
-      isCover: true,
-      thickness: 0.032,
-      roughness: 0.78,
-      edgeColor: 0x0b0b0d,
-    });
-    this.root.add(this.backCover.group);
-
-    // Spine hinge strip (`width: 0.24`)
-    const spineGeo = new THREE.CylinderGeometry(0.072, 0.072, COVER_H, 24, 1, false, 0, Math.PI);
-    spineGeo.rotateZ(Math.PI * 0.5);
-    spineGeo.rotateX(Math.PI * 0.5);
-    spineGeo.scale(1.65, 0.52, 1);
-    const spineMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0b0d,
-      roughness: 0.8,
-      metalness: 0.06,
-    });
-    this.spineMesh = new THREE.Mesh(spineGeo, spineMat);
-    this.spineMesh.castShadow = true;
-    this.spineMesh.receiveShadow = true;
-    this.spineMesh.position.set(0, BASE_DESK_Y + 0.035, 0);
-    this.root.add(this.spineMesh);
-
-    // Layered paper-block stack edges (#E5E5EA / #1C1C21 alternating stripes) on right & left stacks
-    this.stackEdgeTex = createPaperStackEdgeTexture();
-    const blockMat = new THREE.MeshStandardMaterial({
-      map: this.stackEdgeTex,
-      roughness: 0.75,
-      metalness: 0.02,
-    });
-    const blockGeo = new THREE.BoxGeometry(PAGE_W - 0.03, 0.056, PAGE_H - 0.03);
-    this.rightPaperBlock = new THREE.Mesh(blockGeo, blockMat);
-    this.leftPaperBlock = new THREE.Mesh(blockGeo, blockMat);
-    this.rightPaperBlock.castShadow = true;
-    this.rightPaperBlock.receiveShadow = true;
-    this.leftPaperBlock.castShadow = true;
-    this.leftPaperBlock.receiveShadow = true;
-    this.root.add(this.rightPaperBlock, this.leftPaperBlock);
-
-    // Soft ambient-occlusion spine gutter shadow strip over open pages
-    const gutterCanvas = document.createElement('canvas');
-    gutterCanvas.width = 256;
-    gutterCanvas.height = 32;
-    const gctx = gutterCanvas.getContext('2d')!;
-    const grad = gctx.createLinearGradient(0, 0, 256, 0);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.36, 'rgba(0,0,0,0.12)');
-    grad.addColorStop(0.5, 'rgba(0,0,0,0.42)');
-    grad.addColorStop(0.64, 'rgba(0,0,0,0.12)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    gctx.fillStyle = grad;
-    gctx.fillRect(0, 0, 256, 32);
-
-    const gutterTex = new THREE.CanvasTexture(gutterCanvas);
-    const gutterMat = new THREE.MeshBasicMaterial({
-      map: gutterTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.85,
-    });
-    const gutterGeo = new THREE.PlaneGeometry(0.46, PAGE_H - 0.02);
-    gutterGeo.rotateX(-Math.PI * 0.5);
-    this.gutterShadowMesh = new THREE.Mesh(gutterGeo, gutterMat);
-    this.gutterShadowMesh.renderOrder = 4;
-    this.root.add(this.gutterShadowMesh);
-  }
-
-  private computeLayerY(layerIdx: number, turn: number): number {
-    // 8 layers: 0 = FrontCover, 1..6 = InnerSheets, 7 = BackCover
-    // On right stack (turn = 0): layer 0 is highest (7 * step), layer 7 is lowest (0 * step)
-    // On left stack (turn = 1): layer 0 is lowest (0 * step), layer 7 is highest (7 * step)
-    const yRight = BASE_DESK_Y + (7 - layerIdx) * LAYER_STEP_Y;
-    const yLeft = BASE_DESK_Y + layerIdx * LAYER_STEP_Y;
-    return lerp(yRight, yLeft, smooth(turn));
-  }
-
-  public update(state: BookTimelineState): void {
-    this.peelBias += (this.targetPeelBias - this.peelBias) * 0.16;
-
-    // Update dynamic canvas spreads only when active subProgress moves
-    this.textures.updateDynamicSpreads(state.spreadSubProgress, state.activeStage);
-
-    // Center closed book at start (`x = -1.21`) and end (`x = +1.21`), open book offset right (`x = +0.34`)
-    const openAmount = clamp(state.frontCoverTurn - state.backCoverTurn, 0, 1);
-    const closedStartX = -COVER_W * 0.5;
-    const openSpineX = 0.34;
-    const closedEndX = COVER_W * 0.5;
-
-    let spineX: number;
-    if (state.progress < 0.5) {
-      spineX = lerp(closedStartX, openSpineX, smooth(state.frontCoverTurn));
-    } else {
-      spineX = lerp(openSpineX, closedEndX, smooth(state.backCoverTurn));
-    }
-    const spineZ = lerp(0.18, 0.04, openAmount);
-
-    this.root.position.set(spineX, 0, spineZ);
-
-    // Layer 0: Front Cover
-    this.frontCover.group.position.y = this.computeLayerY(0, state.frontCoverTurn);
-    this.frontCover.update(state.frontCoverTurn, state.velocity, 0);
-
-    // Layers 1..6: Inner Curved Sheets
-    let turnedCount = 0;
-    for (let i = 0; i < 6; i++) {
-      const turn = state.sheetTurns[i];
-      turnedCount += turn;
-      const sheet = this.innerSheets[i];
-      sheet.group.position.y = this.computeLayerY(i + 1, turn);
-      sheet.update(turn, state.velocity, this.peelBias);
-    }
-
-    // Layer 7: Back Cover
-    this.backCover.group.position.y = this.computeLayerY(7, state.backCoverTurn);
-    this.backCover.update(state.backCoverTurn, state.velocity, 0);
-
-    // Dynamic layered paper-block thickness shifting from Right stack to Left stack
-    const rightRatio = clamp((6 - turnedCount) / 6, 0, 1);
-    const leftRatio = clamp(turnedCount / 6, 0, 1);
-
-    this.rightPaperBlock.visible = rightRatio > 0.04 && state.backCoverTurn < 0.96;
-    const rightScaleY = Math.max(0.08, rightRatio);
-    this.rightPaperBlock.scale.set(1, rightScaleY, 1);
-    this.rightPaperBlock.position.set(
-      (PAGE_W - 0.03) * 0.5,
-      BASE_DESK_Y + LAYER_STEP_Y + 0.028 * rightScaleY,
-      0
+    this.root.add(
+      this.frontCover.group,
+      ...this.sheets.map((sheet) => sheet.group),
+      this.backCover.group,
+      this.spine,
+      this.leftStack,
+      this.rightStack
     );
-
-    this.leftPaperBlock.visible = leftRatio > 0.04 && state.frontCoverTurn > 0.04;
-    const leftScaleY = Math.max(0.08, leftRatio);
-    this.leftPaperBlock.scale.set(1, leftScaleY, 1);
-    this.leftPaperBlock.position.set(
-      -(PAGE_W - 0.03) * 0.5,
-      BASE_DESK_Y + LAYER_STEP_Y + 0.028 * leftScaleY,
-      0
-    );
-
-    // Spine hinge & dynamic gutter ambient occlusion
-    this.spineMesh.position.y = BASE_DESK_Y + 0.042;
-    this.gutterShadowMesh.visible = openAmount > 0.15;
-    (this.gutterShadowMesh.material as THREE.MeshBasicMaterial).opacity = openAmount * 0.78;
-    this.gutterShadowMesh.position.set(0, BASE_DESK_Y + 8 * LAYER_STEP_Y + 0.012, 0);
   }
 
-  public bindPointerInteractions(
-    domEl: HTMLElement,
-    camera: THREE.Camera,
-    scrollCtrl: BookScrollController
-  ): void {
-    this.cleanupPointer?.();
+  update(state: BookTimelineState) {
+    const { frontCoverTurn, sheetTurns, velocity } = state;
+    const sheetCount = this.sheets.length;
+    const pageBase = INSIDE_BACK_COVER_Y;
+    const fullHeight = pageBase + sheetCount * PAGE_STEP + BOARD_THICKNESS / 2;
+    this.root.position.x = (frontCoverTurn - 1) * COVER_WIDTH / 2;
+    this.peel += (this.targetPeel - this.peel) * 0.2;
 
-    let isDragging = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let dragStartProgress = 0;
-    let movedPx = 0;
-    let activePointerId = -1;
+    this.frontCover.group.position.y = THREE.MathUtils.lerp(fullHeight, BOARD_Y, frontCoverTurn);
+    this.frontCover.update(frontCoverTurn);
 
-    const projectToBookLocal = (clientX: number, clientY: number) => {
-      const rect = domEl.getBoundingClientRect();
-      this.pointerNDC.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-      this.pointerNDC.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
-      this.raycaster.setFromCamera(this.pointerNDC, camera);
-      if (!this.raycaster.ray.intersectPlane(this.deskPlane, this.hitPoint)) {
-        return null;
-      }
-      const localX = this.hitPoint.x - this.root.position.x;
-      const localZ = this.hitPoint.z - this.root.position.z;
-      return { localX, localZ, rectWidth: rect.width };
+    const turned = Math.floor(Math.max(0, state.progress - 1));
+    const flex = frontCoverTurn;
+    this.spine.position.y = pageBase - flex * 0.052;
+    this.sheets.forEach((sheet, index) => {
+      const turn = sheetTurns[index];
+      const leftExposed = index >= turned - 1 && turn > 0;
+      const rightExposed = index <= turned + 1 && turn < 1;
+      sheet.group.visible = leftExposed || rightExposed;
+      if (!sheet.group.visible) return;
+      sheet.group.position.y = pageBase + THREE.MathUtils.lerp(sheetCount - index, index + 1, turn) * PAGE_STEP;
+      sheet.update(turn, velocity, this.peel, flex);
+    });
+
+    const setStack = (stack: typeof this.rightStack, count: number, direction: number) => {
+      const thickness = count * PAGE_STEP;
+      stack.visible = count > 0.5;
+      stack.scale.y = Math.max(PAGE_STEP, thickness);
+      stack.position.set(direction * PAGE_WIDTH / 2, pageBase + thickness / 2, 0);
+    };
+    const leftCount = sheetTurns.reduce((sum, turn) => sum + turn, 0);
+    setStack(this.leftStack, Math.floor(leftCount), -1);
+    setStack(this.rightStack, Math.floor(sheetCount - leftCount), 1);
+  }
+
+  projectFilmFrame(camera: THREE.Camera, viewportWidth: number, viewportHeight: number): DOMRectReadOnly {
+    const project = (u: number, v: number) => new THREE.Vector3(
+      this.root.position.x + u * COVER_WIDTH,
+      INSIDE_BACK_COVER_Y,
+      (v - 0.5) * COVER_HEIGHT
+    ).project(camera);
+    const { left, top, width, height } = BOOK_FILM_FRAME;
+    const origin = project(left, top);
+    const corner = project(left + width, top + height);
+    return new DOMRectReadOnly(
+      (origin.x + 1) * viewportWidth / 2,
+      (1 - origin.y) * viewportHeight / 2,
+      (corner.x - origin.x) * viewportWidth / 2,
+      (origin.y - corner.y) * viewportHeight / 2
+    );
+  }
+
+  bindPointerInteractions(canvas: HTMLCanvasElement, camera: THREE.Camera, scroll: BookScrollController) {
+    const raycaster = new THREE.Raycaster();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06);
+    const ndc = new THREE.Vector2();
+    const point = new THREE.Vector3();
+    let drag: { id: number; x: number; y: number; stage: number; offset: number; moved: boolean } | undefined;
+
+    const hitBook = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      ndc.set(
+        (event.clientX - rect.left) / rect.width * 2 - 1,
+        1 - (event.clientY - rect.top) / rect.height * 2
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (!raycaster.ray.intersectPlane(plane, point)) return false;
+      point.sub(this.root.position);
+      const { frontCoverTurn } = scroll.getState();
+      const leftEdge = -COVER_WIDTH * frontCoverTurn - 0.1;
+      const rightEdge = COVER_WIDTH + 0.1;
+      return point.x >= leftEdge && point.x <= rightEdge && Math.abs(point.z) <= COVER_HEIGHT * 0.56;
     };
 
-    const isInsideBookBounds = (localX: number, localZ: number, state: BookTimelineState): boolean => {
-      if (Math.abs(localZ) > COVER_H * 0.54) return false;
-      if (state.activeStage === 0) {
-        return localX >= -0.12 && localX <= COVER_W + 0.12;
-      }
-      if (state.activeStage === 7) {
-        return localX >= -COVER_W - 0.12 && localX <= 0.12;
-      }
-      return localX >= -COVER_W - 0.12 && localX <= COVER_W + 0.12;
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.isPrimary || !hitBook(event)) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, stage: scroll.getTarget(), offset: 0, moved: false };
+      this.targetPeel = point.z / (PAGE_HEIGHT / 2);
+      canvas.setPointerCapture(event.pointerId);
+      canvas.style.cursor = 'grabbing';
     };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      const state = scrollCtrl.getState();
-      const hit = projectToBookLocal(e.clientX, e.clientY);
-      if (!hit || !isInsideBookBounds(hit.localX, hit.localZ, state)) return;
-
-      isDragging = true;
-      activePointerId = e.pointerId;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      dragStartProgress = scrollCtrl.getRawProgress();
-      movedPx = 0;
-      this.targetPeelBias = clamp(hit.localZ / (PAGE_H * 0.5), -1, 1);
-      domEl.style.cursor = 'grabbing';
-      try {
-        domEl.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore synthetic pointer events
-      }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      const state = scrollCtrl.getState();
-      const hit = projectToBookLocal(e.clientX, e.clientY);
-
-      if (!isDragging || e.pointerId !== activePointerId) {
-        if (hit && isInsideBookBounds(hit.localX, hit.localZ, state)) {
-          domEl.style.cursor = 'grab';
-          // Subtle corner hover anticipation near page outer edges
-          const nearOuter = Math.abs(hit.localX) > PAGE_W * 0.65;
-          this.targetPeelBias = nearOuter ? clamp(hit.localZ / (PAGE_H * 0.5), -0.6, 0.6) : 0;
-        } else {
-          domEl.style.cursor = 'default';
-          this.targetPeelBias = 0;
-        }
+    const move = (event: PointerEvent) => {
+      if (!drag) {
+        canvas.style.cursor = hitBook(event) ? 'grab' : '';
         return;
       }
-
-      const dx = e.clientX - dragStartX;
-      const dy = e.clientY - dragStartY;
-      movedPx = Math.hypot(dx, dy);
-
-      if (movedPx > 5) {
-        const spanPx = Math.max(260, (hit?.rectWidth ?? window.innerWidth) * 0.36);
-        // Dragging right -> left (dx < 0) peels the right page forward (+progress)
-        const progressDelta = (-dx / spanPx) * 0.155;
-        scrollCtrl.setTargetProgress(dragStartProgress + progressDelta);
-        if (hit) {
-          this.targetPeelBias = clamp(hit.localZ / (PAGE_H * 0.5), -1, 1);
-        }
+      if (event.pointerId !== drag.id) return;
+      const x = drag.x - event.clientX;
+      const y = drag.y - event.clientY;
+      const distance = event.pointerType === 'touch' && Math.abs(y) > Math.abs(x) ? y : x;
+      if (drag.moved || Math.hypot(x, y) > 7) {
+        drag.moved = true;
+        const span = THREE.MathUtils.clamp(canvas.clientWidth * 0.4, 110, 265);
+        const turn = THREE.MathUtils.clamp(distance / span, -1, 1);
+        drag.offset = scroll.dragTo(drag.stage + turn) - drag.stage;
+      }
+    };
+    const finish = (event: PointerEvent) => {
+      if (event.pointerId !== drag?.id) return;
+      const start = drag;
+      drag = undefined;
+      this.targetPeel = 0;
+      canvas.style.cursor = '';
+      const { progress } = scroll.getState();
+      if (event.type !== 'pointerup') {
+        scroll.setTarget(start.stage);
+      } else if (start.moved) {
+        const direction = Math.abs(start.offset) >= 0.18 ? Math.sign(start.offset) : 0;
+        scroll.setTarget(start.stage + direction);
+      } else if (hitBook(event) && Math.abs(start.stage - progress) < 0.5) {
+        if (start.stage === 0) scroll.step(1);
+        else scroll.step(point.x >= 0 ? 1 : -1);
+      } else {
+        scroll.setTarget(start.stage);
       }
     };
 
-    const finishPointer = (e: PointerEvent) => {
-      if (!isDragging || e.pointerId !== activePointerId) return;
-      isDragging = false;
-      activePointerId = -1;
-      this.targetPeelBias = 0;
-      domEl.style.cursor = 'grab';
-      try {
-        domEl.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-
-      const state = scrollCtrl.getState();
-      const hit = projectToBookLocal(e.clientX, e.clientY);
-
-      if (movedPx <= 7 && hit) {
-        // 1. Check Clickable Table of Contents rows on Spread 1 Left Page (`activeStage === 1`, `localX < 0`)
-        if (state.activeStage === 1 && hit.localX < -0.08 && hit.localX > -PAGE_W) {
-          // Canvas Y in [0..1440]: localZ in [-PAGE_H/2..+PAGE_H/2] maps directly to canvasY = (localZ/PAGE_H + 0.5) * 1440
-          const canvasY = (hit.localZ / PAGE_H + 0.5) * 1440;
-          const rowIdx = Math.floor((canvasY - 392) / 166);
-          if (rowIdx >= 0 && rowIdx < 5 && canvasY >= 392 && canvasY <= 392 + 5 * 166) {
-            scrollCtrl.jumpToChapter(rowIdx + 1);
-            return;
-          }
-        }
-
-        // 2. Closed front cover -> open to Spread 1; Closed end cover -> reopen or rewind to start
-        if (state.activeStage === 0) {
-          scrollCtrl.setTargetProgress(STAGE_STOPS[1]);
-          return;
-        }
-        if (state.activeStage === 7) {
-          scrollCtrl.setTargetProgress(STAGE_STOPS[0]);
-          return;
-        }
-
-        // 3. Click right page to flip forward, click left page to flip backward
-        if (hit.localX >= 0) {
-          scrollCtrl.stepSpread(1);
-        } else {
-          scrollCtrl.stepSpread(-1);
-        }
-        return;
-      }
-
-      // Snap partial drag peel cleanly to nearest stage stop if released mid-turn
-      const curTarget = scrollCtrl.getRawProgress();
-      const dragDelta = curTarget - dragStartProgress;
-      if (Math.abs(dragDelta) > 0.032) {
-        if (dragDelta > 0) {
-          const nextStop = STAGE_STOPS.find((s) => s > dragStartProgress + 0.03) ?? 1;
-          scrollCtrl.setTargetProgress(nextStop);
-        } else {
-          let prevStop = 0;
-          for (const s of STAGE_STOPS) {
-            if (s < dragStartProgress - 0.03) prevStop = s;
-          }
-          scrollCtrl.setTargetProgress(prevStop);
-        }
-      }
-    };
-
-    domEl.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerup', finishPointer);
-    window.addEventListener('pointercancel', finishPointer);
-
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', finish);
+    canvas.addEventListener('pointercancel', finish);
+    canvas.addEventListener('lostpointercapture', finish);
     this.cleanupPointer = () => {
-      domEl.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', finishPointer);
-      window.removeEventListener('pointercancel', finishPointer);
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', finish);
+      canvas.removeEventListener('pointercancel', finish);
+      canvas.removeEventListener('lostpointercapture', finish);
+      canvas.style.cursor = '';
     };
   }
 
-  public dispose(): void {
+  dispose() {
     this.cleanupPointer?.();
     this.frontCover.dispose();
-    this.innerSheets.forEach((s) => s.dispose());
     this.backCover.dispose();
-    this.spineMesh.geometry.dispose();
-    (this.spineMesh.material as THREE.Material).dispose();
-    this.gutterShadowMesh.geometry.dispose();
-    const gMat = this.gutterShadowMesh.material as THREE.MeshBasicMaterial;
-    gMat.map?.dispose();
-    gMat.dispose();
-    this.rightPaperBlock.geometry.dispose();
-    (this.rightPaperBlock.material as THREE.Material).dispose();
-    this.stackEdgeTex.dispose();
+    this.sheets.forEach((sheet) => sheet.dispose());
+    this.spine.geometry.dispose();
+    this.spine.material.dispose();
+    this.rightStack.geometry.dispose();
+    this.rightStack.material.dispose();
+    this.paperEdge.dispose();
   }
 }

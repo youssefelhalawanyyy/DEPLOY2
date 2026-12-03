@@ -1,7 +1,6 @@
 import { PORTFOLIO_PROJECTS, type PortfolioProject } from './ServicesStack';
 import type { BookDeskSceneController } from '../book/Scene';
-import type { BookTimelineState } from '../book/useBookScroll';
-import { STAGE_STOPS } from '../book/useBookScroll';
+import { BOOK_MARK_SRC } from '../book/layout';
 
 export interface LinusGalleryController {
   openProject: (projectIdx: number) => void;
@@ -50,18 +49,9 @@ export function renderLinusGalleryModalHTML(): string {
     <dialog
       id="lr-project-dialog"
       class="lr-dialog book3d-dialog"
-      aria-labelledby="book3d-editorial-l1"
+      aria-label="Portfolio case studies"
     >
       <div class="book3d-shell" id="book3d-shell">
-        <!-- Overhead Architectural Desk + 3D Hardcover Book WebGL Stage -->
-        <div
-          class="book3d-canvas-host"
-          id="book3d-canvas-host"
-          tabindex="0"
-          role="region"
-          aria-label="Interactive 3D portfolio book. Scroll, drag pages, or press Left and Right arrow keys to flip pages."
-        ></div>
-
         <!-- Persistent Fixed HUD Overlay -->
         <header class="book3d-hud-top">
           <div class="book3d-hud-left">
@@ -74,9 +64,9 @@ export function renderLinusGalleryModalHTML(): string {
               <span aria-hidden="true">&larr;</span>
               <span>Back</span>
             </button>
-            <span class="book3d-brand" aria-label="Deploy Studio">
-              <span class="book3d-brand-mark" aria-hidden="true"></span>
-              <span>@deploystudio</span>
+            <span class="book3d-brand">
+              <img class="book3d-brand-mark" src="${BOOK_MARK_SRC}" alt="Deploy Studio" width="30" height="30" />
+              <span aria-hidden="true">@deploystudio</span>
             </span>
           </div>
 
@@ -95,6 +85,12 @@ export function renderLinusGalleryModalHTML(): string {
             ).join('')}
           </nav>
 
+          <select class="book3d-project-select" id="book3d-project-select" aria-label="Switch case study">
+            ${PORTFOLIO_PROJECTS.map((project, index) =>
+              `<option value="${index}">${project.tabNum} · ${project.tabTitle}</option>`
+            ).join('')}
+          </select>
+
           <div class="book3d-hud-right">
             <button type="button" class="book3d-cta-pill" data-lr-start-project>
               Get in Touch
@@ -110,88 +106,47 @@ export function renderLinusGalleryModalHTML(): string {
           </div>
         </header>
 
-        <!-- Closed-State Editorial Header (Top-Left Above Closed Book) -->
-        <div class="book3d-editorial-header" id="book3d-editorial-header">
-          <h1 class="book3d-editorial-title">
-            <span class="book3d-editorial-l1" id="book3d-editorial-l1">Interactive Portfolio</span>
-            <span class="book3d-editorial-l2">that you can explore</span>
-          </h1>
-          <p class="book3d-editorial-sub">
-            Click or drag pages to flip &bull; Scroll or use arrow keys to navigate
-          </p>
+        <!-- Overhead Architectural Desk + 3D Hardcover Book WebGL Stage -->
+        <div
+          class="book3d-canvas-host"
+          id="book3d-canvas-host"
+          tabindex="0"
+          role="region"
+          aria-label="Portfolio book. Scroll, drag pages, or use the Left and Right arrow keys to turn pages."
+        >
+          <article class="book3d-reader" id="book3d-reader"></article>
+          <div class="book3d-film" id="book3d-film" hidden>
+            <video id="book3d-video-el" controls muted playsinline preload="none"></video>
+            <a class="book3d-film-error" id="book3d-film-error" hidden>Open video file</a>
+          </div>
         </div>
 
-        <!-- Bottom Chapter Scrub, Step Controls & Project Walkthrough Links -->
-        <footer class="book3d-hud-bottom">
-          <div class="book3d-nav-dock" role="group" aria-label="Book page controls">
-            <button
-              type="button"
-              class="book3d-step-btn"
-              id="book3d-prev-btn"
-              aria-label="Previous spread"
-            >
-              &lsaquo;
-            </button>
-
-            <div class="book3d-stage-dots" role="group" aria-label="Jump to spread">
-              ${STAGE_STOPS.map(
-                (_stop, sIdx) => `
-                <button
-                  type="button"
-                  class="book3d-stage-dot ${sIdx === 0 ? 'is-active' : ''}"
-                  data-book-stage="${sIdx}"
-                  aria-label="${sIdx === 0 ? 'Front cover' : sIdx === 7 ? 'Closed back cover' : `Spread 0${sIdx}`}"
-                ></button>
-              `
-              ).join('')}
-            </div>
-
-            <span class="book3d-stage-readout" id="book3d-stage-readout">Cover &middot; Closed</span>
-
-            <button
-              type="button"
-              class="book3d-step-btn"
-              id="book3d-next-btn"
-              aria-label="Next spread"
-            >
-              &rsaquo;
-            </button>
+        <footer class="book3d-hud-bottom" id="book3d-hud-bottom">
+          <div class="book3d-page-caption">
+            <strong id="book3d-stage-readout"></strong>
+            <p id="book3d-page-caption"></p>
           </div>
-
-          <div class="book3d-project-extras" id="book3d-project-extras"></div>
-        </footer>
-
-        <!-- Debounced polite live region for screen-reader spread announcements -->
-        <div
-          class="sr-only"
-          id="book3d-live-status"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        ></div>
-
-        <!-- Optional Inline Walkthrough Video Modal (for projects with MP4 walkthroughs) -->
-        <dialog
-          class="book3d-video-dialog"
-          id="book3d-video-dialog"
-          aria-labelledby="book3d-video-title"
-        >
-          <div class="book3d-video-backdrop" data-video-close></div>
-          <div class="book3d-video-card">
-            <div class="book3d-video-bar">
-              <strong id="book3d-video-title">Product Walkthrough</strong>
-              <button
-                type="button"
-                class="book3d-close-btn"
-                data-video-close
-                aria-label="Close walkthrough video"
-              >
-                &times;
+          <div class="book3d-bottom-controls">
+            <div class="book3d-nav-dock" role="group" aria-label="Book page controls">
+              <button type="button" class="book3d-step-btn" id="book3d-prev-btn" aria-label="Previous page">
+                <span aria-hidden="true">&larr;</span>
+              </button>
+              <select class="book3d-page-select" id="book3d-page-select" aria-label="Jump to page"></select>
+              <button type="button" class="book3d-step-btn" id="book3d-next-btn" aria-label="Next page">
+                <span aria-hidden="true">&rarr;</span>
               </button>
             </div>
-            <video id="book3d-video-el" controls playsinline preload="metadata"></video>
+            <div class="book3d-project-extras">
+              <a class="book3d-extra-pill" id="book3d-full-image" target="_blank" rel="noopener noreferrer" hidden>
+                Full-size image <span aria-hidden="true">&#8599;</span>
+              </a>
+              <button type="button" class="book3d-extra-pill" id="book3d-reader-toggle" aria-pressed="false" hidden>Read brief</button>
+              <div class="book3d-project-extras" id="book3d-project-extras"></div>
+            </div>
           </div>
-        </dialog>
+          <div class="sr-only" id="book3d-live-status" role="status"></div>
+        </footer>
+
       </div>
     </dialog>
   `;
@@ -202,23 +157,78 @@ export function initLinusGalleryModal(
 ): LinusGalleryController {
   const dialog = document.getElementById('lr-project-dialog') as HTMLDialogElement | null;
   const canvasHost = document.getElementById('book3d-canvas-host');
-  const editorialHeader = document.getElementById('book3d-editorial-header');
-  const stageReadout = document.getElementById('book3d-stage-readout');
-  const liveStatus = document.getElementById('book3d-live-status');
+  const stageReadout = document.getElementById('book3d-stage-readout')!;
+  const pageCaption = document.getElementById('book3d-page-caption')!;
+  const pageSelect = document.querySelector<HTMLSelectElement>('#book3d-page-select')!;
+  const projectSelect = document.querySelector<HTMLSelectElement>('#book3d-project-select')!;
+  const controls = document.getElementById('book3d-hud-bottom')!;
+  const prevBtn = document.querySelector<HTMLButtonElement>('#book3d-prev-btn')!;
+  const nextBtn = document.querySelector<HTMLButtonElement>('#book3d-next-btn')!;
+  const fullImage = document.querySelector<HTMLAnchorElement>('#book3d-full-image')!;
+  const reader = document.getElementById('book3d-reader')!;
+  const readerToggle = document.querySelector<HTMLButtonElement>('#book3d-reader-toggle')!;
+  const liveStatus = document.getElementById('book3d-live-status')!;
   const extrasHost = document.getElementById('book3d-project-extras');
-  const videoDialog = document.getElementById('book3d-video-dialog') as HTMLDialogElement | null;
-  const videoEl = document.getElementById('book3d-video-el') as HTMLVideoElement | null;
-  const videoTitle = document.getElementById('book3d-video-title');
+  const filmHost = document.getElementById('book3d-film')!;
+  const videoEl = document.querySelector<HTMLVideoElement>('#book3d-video-el')!;
+  const filmError = document.querySelector<HTMLAnchorElement>('#book3d-film-error')!;
 
   if (!dialog || !canvasHost) {
     return { openProject: () => {}, close: () => {} };
   }
 
   let currentProjectIdx = 0;
+  let stage = 1;
   let sceneCtrl: BookDeskSceneController | null = null;
-  let sceneBootPromise: Promise<BookDeskSceneController> | null = null;
+  let sceneBootPromise: Promise<void> | null = null;
   let announceTimer = 0;
-  let lastAnnouncedStage = -1;
+  let readBrief = false;
+
+  const getProject = () => PORTFOLIO_PROJECTS[currentProjectIdx];
+  const getLastStage = () => getProject().screens.length + 2;
+
+  const hideFilm = () => {
+    if (filmHost.contains(document.activeElement) && dialog.open) {
+      canvasHost.focus({ preventScroll: true });
+    }
+    filmHost.hidden = true;
+    videoEl.pause();
+  };
+
+  const showFilm = (frame?: DOMRectReadOnly) => {
+    if (!dialog.open || dialog.hasAttribute('data-closing')) return;
+    const project = getProject();
+    const { src, label } = project.film;
+    filmHost.classList.toggle('is-on-page', Boolean(frame));
+    if (frame) {
+      filmHost.style.setProperty('--film-x', `${frame.x}px`);
+      filmHost.style.setProperty('--film-y', `${frame.y}px`);
+      filmHost.style.setProperty('--film-w', `${frame.width}px`);
+      filmHost.style.setProperty('--film-h', `${frame.height}px`);
+    }
+    if (!filmHost.hidden && videoEl.getAttribute('src') === src) return;
+
+    filmHost.hidden = false;
+    videoEl.muted = true;
+    videoEl.setAttribute('aria-label', `${project.tabTitle} ${label.toLowerCase()}`);
+    videoEl.poster = project.screens[0].src;
+    filmError.hidden = true;
+    filmError.href = src;
+    if (videoEl.getAttribute('src') !== src || videoEl.error) videoEl.src = src;
+    else videoEl.currentTime = 0;
+    void videoEl.play().catch(() => {
+      if (!filmHost.hidden && videoEl.error) filmError.hidden = false;
+    });
+  };
+
+  const syncFilmFrame = (frame: DOMRectReadOnly | null) => {
+    if (frame) showFilm(frame);
+    else if (!filmHost.hidden) hideFilm();
+  };
+
+  videoEl.addEventListener('error', () => {
+    if (!filmHost.hidden) filmError.hidden = false;
+  });
 
   const updateProjectUI = (project: PortfolioProject, normIdx: number) => {
     dialog.querySelectorAll<HTMLButtonElement>('[data-lr-switch]').forEach((btn) => {
@@ -227,21 +237,21 @@ export function initLinusGalleryModal(
       btn.classList.toggle('is-active', active);
       if (active) {
         btn.setAttribute('aria-current', 'true');
+        btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       } else {
         btn.removeAttribute('aria-current');
       }
     });
 
+    projectSelect.value = String(normIdx);
+
     if (extrasHost) {
-      const buttons: string[] = [];
-      if (project.walkthrough) {
-        buttons.push(`
-          <button type="button" class="book3d-extra-pill" data-open-walkthrough>
-            <span aria-hidden="true">&#9654;</span>
-            <span>Walkthrough (${project.walkthrough.duration})</span>
-          </button>
-        `);
-      }
+      const buttons = [`
+        <button type="button" class="book3d-extra-pill" data-open-film>
+          <span aria-hidden="true">&#9654;</span>
+          <span>${project.film.label}</span>
+        </button>
+      `];
       if (project.liveUrl) {
         buttons.push(`
           <a
@@ -259,99 +269,138 @@ export function initLinusGalleryModal(
     }
   };
 
-  const syncHudFromBookState = (state: BookTimelineState) => {
-    if (editorialHeader) {
-      editorialHeader.classList.toggle('is-hidden', !state.isClosedState);
+  const renderReader = () => {
+    if (canvasHost.classList.contains('is-3d-ready') && !readBrief) return;
+    const project = getProject();
+    const screen = project.screens[stage - 2];
+
+    if (stage === getLastStage()) {
+      reader.replaceChildren();
+    } else if (screen) {
+      const img = new Image();
+      img.src = screen.src;
+      img.alt = `${project.tabTitle} — ${screen.label}`;
+      reader.replaceChildren(img);
+    } else if (stage === 1) {
+      reader.innerHTML = `
+        <div class="book3d-reader-brief">
+          <h2>${project.title}</h2>
+          <p>${project.summary}</p>
+          <h3>The challenge</h3>
+          <p>${project.challenge}</p>
+          <h3>Inside the project</h3>
+          <dl>${project.metrics.map(({ value, label }) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          <ul>${project.features.map(({ title, detail }) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join('')}</ul>
+          <p>${project.stack.join(' · ')}</p>
+        </div>
+      `;
+    } else {
+      reader.innerHTML = `<div class="book3d-reader-cover"><img src="${BOOK_MARK_SRC}" alt="Deploy Studio" width="72" height="72" /><h2>${project.tabTitle}</h2><p>${project.tabSub}</p></div>`;
     }
-
-    if (stageReadout) {
-      stageReadout.textContent = state.stageLabel;
-    }
-
-    dialog.querySelectorAll<HTMLButtonElement>('[data-book-stage]').forEach((dot) => {
-      const sIdx = Number(dot.dataset.bookStage || '0');
-      dot.classList.toggle('is-active', sIdx === state.activeStage);
-    });
-
-    const prevBtn = document.getElementById('book3d-prev-btn') as HTMLButtonElement | null;
-    const nextBtn = document.getElementById('book3d-next-btn') as HTMLButtonElement | null;
-    if (prevBtn) prevBtn.disabled = state.activeStage <= 0 && state.progress < 0.01;
-    if (nextBtn) nextBtn.disabled = state.activeStage >= 7 && state.progress > 0.99;
-
-    if (state.activeStage !== lastAnnouncedStage) {
-      lastAnnouncedStage = state.activeStage;
-      window.clearTimeout(announceTimer);
-      announceTimer = window.setTimeout(() => {
-        if (liveStatus) {
-          const proj = PORTFOLIO_PROJECTS[currentProjectIdx];
-          liveStatus.textContent = `${proj.tabTitle} — ${state.stageLabel}`;
-        }
-      }, 360);
-    }
+    reader.scrollTop = 0;
   };
 
-  const ensureScene = async (initialProj: PortfolioProject): Promise<BookDeskSceneController> => {
-    if (sceneCtrl) return sceneCtrl;
-    if (!sceneBootPromise) {
-      sceneBootPromise = import('../book/Scene').then((mod) => {
-        sceneCtrl = mod.createBookDeskScene(canvasHost, initialProj, syncHudFromBookState);
-        return sceneCtrl;
-      });
-    }
-    return sceneBootPromise;
+  const syncPage = (nextStage: number) => {
+    stage = nextStage;
+    const project = getProject();
+    const screen = project.screens[stage - 2];
+    const isFilm = stage === getLastStage();
+    const title = screen?.label ?? (isFilm ? project.film.label : stage === 1 ? 'Project overview' : 'Front cover');
+    const folio = screen ? `${stage - 1} / ${project.screens.length} · ` : '';
+    stageReadout.textContent = `${folio}${title}`;
+    pageCaption.textContent = screen?.caption ?? (isFilm ? `${project.tabTitle} · ${project.film.duration}` : stage === 1 ? project.title : project.tabTitle);
+    controls.style.setProperty('--book-progress', String(stage / getLastStage()));
+    const filmShortcut = extrasHost?.querySelector<HTMLButtonElement>('[data-open-film]');
+    if (filmShortcut) filmShortcut.hidden = isFilm;
+    if (!isFilm) hideFilm();
+    else if (!sceneCtrl) showFilm();
+    fullImage.hidden = !screen;
+    if (screen) fullImage.href = screen.src;
+    else fullImage.removeAttribute('href');
+    nextBtn.disabled = stage === getLastStage();
+    prevBtn.disabled = stage === 0;
+    pageSelect.value = String(stage);
+    readBrief = stage === 1 && readBrief;
+    canvasHost.classList.toggle('is-reading', readBrief);
+    readerToggle.hidden = stage !== 1 || !sceneCtrl;
+    readerToggle.setAttribute('aria-pressed', String(readBrief));
+    readerToggle.textContent = readBrief ? 'Back to book' : 'Read brief';
+    renderReader();
+
+    window.clearTimeout(announceTimer);
+    announceTimer = window.setTimeout(() => {
+      liveStatus.textContent = `${project.tabTitle}. ${folio}${title}. ${screen?.caption ?? ''}`;
+    }, 200);
   };
 
-  const selectProject = async (idx: number) => {
+  const goToStage = (nextStage: number) => {
+    if (sceneCtrl) sceneCtrl.goToStage(nextStage);
+    if (!sceneCtrl || readBrief) syncPage(nextStage);
+  };
+
+  const step = (direction: 1 | -1) => {
+    if (sceneCtrl && !readBrief) sceneCtrl.step(direction);
+    else goToStage(Math.max(0, Math.min(getLastStage(), stage + direction)));
+  };
+
+  const selectProject = (idx: number) => {
     const count = PORTFOLIO_PROJECTS.length;
-    const normIdx = ((idx % count) + count) % count;
-    currentProjectIdx = normIdx;
-    const project = PORTFOLIO_PROJECTS[normIdx];
-
-    updateProjectUI(project, normIdx);
+    currentProjectIdx = ((idx % count) + count) % count;
+    const project = getProject();
+    updateProjectUI(project, currentProjectIdx);
+    pageSelect.replaceChildren(
+      ...['Front cover', 'Project overview', ...project.screens.map((screen, index) =>
+        `${String(index + 1).padStart(2, '0')} · ${screen.label}`
+      ), project.film.label].map((label, index) => new Option(label, String(index)))
+    );
+    readBrief = false;
+    syncPage(1);
 
     if (sceneCtrl) {
       sceneCtrl.resume();
-      sceneCtrl.setProject(project);
-      syncHudFromBookState(sceneCtrl.getState());
-    } else {
-      const ctrl = await ensureScene(project);
-      if (dialog.open) {
-        ctrl.resume();
-        ctrl.setProject(project);
-        syncHudFromBookState(ctrl.getState());
-      }
+      sceneCtrl.setProject(project, stage);
+    } else if (!sceneBootPromise) {
+      sceneBootPromise = import('../book/Scene').then(({ createBookDeskScene }) => {
+        sceneCtrl = createBookDeskScene(canvasHost, getProject(), stage, syncPage, syncFilmFrame);
+        hideFilm();
+        canvasHost.classList.add('is-3d-ready');
+        reader.replaceChildren();
+        syncPage(stage);
+        if (!dialog.open) sceneCtrl.pause();
+      }).catch((error: unknown) => {
+        console.warn('The portfolio book is using the image reader.', error);
+      });
     }
-
     canvasHost.focus({ preventScroll: true });
   };
 
-  const closeWalkthroughVideo = () => {
-    if (videoEl) videoEl.pause();
-    if (videoDialog?.open) videoDialog.close();
-  };
+  pageSelect.addEventListener('change', () => goToStage(Number(pageSelect.value)));
+  projectSelect.addEventListener('change', () => selectProject(Number(projectSelect.value)));
+  readerToggle.addEventListener('click', () => {
+    readBrief = !readBrief;
+    syncPage(stage);
+  });
 
-  const openWalkthroughVideo = () => {
-    const project = PORTFOLIO_PROJECTS[currentProjectIdx];
-    if (!project?.walkthrough || !videoDialog || !videoEl) return;
-    if (videoTitle) {
-      videoTitle.textContent = `${project.tabTitle} — Walkthrough (${project.walkthrough.duration})`;
-    }
-    if (videoEl.getAttribute('src') !== project.walkthrough.src) {
-      videoEl.src = project.walkthrough.src;
-    }
-    if (!videoDialog.open) videoDialog.showModal();
-    void videoEl.play().catch(() => {});
-  };
+  dialog.addEventListener('keydown', (event) => {
+    if (event.altKey || event.metaKey || event.ctrlKey ||
+      (event.target instanceof HTMLElement && event.target.closest('select, video, .book3d-edition-tabs, .book3d-reader-brief'))) return;
+    if (event.key === 'ArrowLeft' || event.key === 'PageUp') step(-1);
+    else if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1);
+    else if (event.key === 'Home') goToStage(0);
+    else if (event.key === 'End') goToStage(getLastStage());
+    else return;
+    event.preventDefault();
+  });
 
   const openProject = (idx: number) => {
     if (!dialog.open) {
       dialog.showModal();
     }
-    void selectProject(idx);
+    selectProject(idx);
   };
 
   const close = () => {
-    closeWalkthroughVideo();
+    hideFilm();
     window.clearTimeout(announceTimer);
     sceneCtrl?.pause();
     dialog.returnValue = '';
@@ -360,15 +409,11 @@ export function initLinusGalleryModal(
 
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    if (videoDialog?.open) {
-      closeWalkthroughVideo();
-      return;
-    }
     close();
   });
 
   dialog.addEventListener('close', () => {
-    closeWalkthroughVideo();
+    hideFilm();
     sceneCtrl?.pause();
     dialog.returnValue = '';
   });
@@ -377,13 +422,9 @@ export function initLinusGalleryModal(
     const target = e.target as HTMLElement | null;
     if (!target) return;
 
-    if (target.closest('[data-video-close]')) {
-      closeWalkthroughVideo();
-      return;
-    }
-
-    if (target.closest('[data-open-walkthrough]')) {
-      openWalkthroughVideo();
+    if (target.closest('[data-open-film]')) {
+      canvasHost.focus({ preventScroll: true });
+      goToStage(getLastStage());
       return;
     }
 
@@ -395,30 +436,23 @@ export function initLinusGalleryModal(
     const switchBtn = target.closest<HTMLElement>('[data-lr-switch]');
     if (switchBtn) {
       const nextIdx = Number(switchBtn.dataset.lrSwitch || '0');
-      void selectProject(nextIdx);
-      return;
-    }
-
-    const stageDot = target.closest<HTMLElement>('[data-book-stage]');
-    if (stageDot) {
-      const sIdx = Number(stageDot.dataset.bookStage || '0');
-      const stop = STAGE_STOPS[sIdx] ?? 0;
-      sceneCtrl?.setTargetProgress(stop);
+      selectProject(nextIdx);
       return;
     }
 
     if (target.closest('#book3d-prev-btn')) {
-      sceneCtrl?.stepSpread(-1);
+      step(-1);
       return;
     }
 
     if (target.closest('#book3d-next-btn')) {
-      sceneCtrl?.stepSpread(1);
+      step(1);
       return;
     }
 
     const startBtn = target.closest<HTMLElement>('[data-lr-start-project]');
     if (startBtn) {
+      hideFilm();
       dialog.close();
       sceneCtrl?.pause();
       onRequestAudit(startBtn);
