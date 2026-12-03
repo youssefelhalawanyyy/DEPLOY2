@@ -8,8 +8,10 @@ import {
 } from './useBookScroll';
 
 export interface BookDeskSceneController {
-  setProject: (project: PortfolioProject, stage: number) => void;
+  setProject: (project: PortfolioProject, stage: number) => number;
   goToStage: (stage: number) => void;
+  setBriefMode: (open: boolean) => void;
+  getStage: () => number;
   step: (direction: 1 | -1) => void;
   pause: () => void;
   resume: () => void;
@@ -333,7 +335,8 @@ export function createBookDeskScene(
   initialProject: PortfolioProject,
   initialStage: number,
   onStageChange: (stage: number) => void,
-  onFilmFrame: (frame: DOMRectReadOnly | null) => void
+  onFilmFrame: (frame: DOMRectReadOnly | null) => void,
+  onBriefFrame: (frame: DOMRectReadOnly | null) => void
 ): BookDeskSceneController {
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const maxDpr = coarsePointer ? 1.5 : 2;
@@ -428,32 +431,49 @@ export function createBookDeskScene(
   scene.add(book.root);
 
   const scroll = createBookScrollController(renderer.domElement, textures.sheets.length);
-  scroll.setTarget(initialStage);
   book.bindPointerInteractions(renderer.domElement, camera, scroll);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const descentDuration = 0.55;
+  const coverDelay = 0.4;
+  let descentTime = descentDuration;
+  let autoOpen = false;
+  let briefAmount = 0;
+  let briefRequested = false;
   let frameWidth = 1;
   let frameHeight = 1;
 
-  const updateCamera = (state: BookTimelineState) => {
+  const startEdition = (stage: number) => {
+    autoOpen = stage === 1 && !reducedMotion.matches;
+    descentTime = autoOpen ? 0 : descentDuration;
+    briefAmount = 0;
+    briefRequested = false;
+    scroll.reset(textures.sheets.length, autoOpen ? 0 : stage);
+    return scroll.getState().activeStage;
+  };
+
+  const updateCamera = (state: BookTimelineState, descent: number, brief: number) => {
     const open = state.frontCoverTurn;
     const filmStage = textures.sheets.length + 1;
     const filmFocus = THREE.MathUtils.smoothstep(state.progress, filmStage - 0.85, filmStage - 0.07);
     const singlePage = frameWidth < 760 && frameWidth / frameHeight < 1.5;
-    const focus = singlePage ? 1 : filmFocus;
+    const normalFocus = singlePage ? 1 : filmFocus;
+    const focus = THREE.MathUtils.lerp(normalFocus, 1, brief);
     const openWidth = THREE.MathUtils.lerp(COVER_WIDTH * 2, COVER_WIDTH + 0.12, focus);
     const bookWidth = THREE.MathUtils.lerp(COVER_WIDTH, openWidth, open);
     const margin = THREE.MathUtils.lerp(0.72, 0.15, focus);
-    const activeTurn = state.sheetTurns.find((turn) => turn > 0 && turn < 1) ?? 0;
-    const lift = Math.sin(Math.PI * activeTurn) ** 2 * (1 - filmFocus);
-    const minimumHeight = COVER_HEIGHT + 0.64;
-    const worldHeight = Math.max((bookWidth + margin) / camera.aspect, minimumHeight) + 0.56 * lift;
+    const movingLeaf = state.sheetTurns.find((turn) => turn > 0 && turn < 1) ?? 0;
+    const coverLift = Math.sin(Math.PI * open) ** 2 * 0.78;
+    const lift = Math.max(coverLift, Math.sin(Math.PI * movingLeaf) ** 2) * (1 - filmFocus);
+    const minimumHeight = THREE.MathUtils.lerp(COVER_HEIGHT + 0.64, COVER_HEIGHT + 0.28, brief);
+    const worldHeight = Math.max((bookWidth + margin) / camera.aspect, minimumHeight) + 0.56 * lift + descent * 0.54;
     const distance = worldHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    const centerX = COVER_WIDTH * 0.5 * open * focus;
-    const pitch = (0.194 - 0.084 * lift) * (1 - filmFocus);
-    camera.position.set(centerX, distance * Math.cos(pitch), distance * Math.sin(pitch));
-    camera.lookAt(centerX, 0, 0);
-    deskProps.group.visible = !singlePage && minimumHeight * camera.aspect > 6.15;
+    const centerX = COVER_WIDTH * 0.5 * open * THREE.MathUtils.lerp(normalFocus, -1, brief);
+    const centerZ = -0.24 * descent + 0.07 * brief;
+    const pitch = (0.194 - 0.084 * lift) * (1 - Math.max(filmFocus, brief));
+    camera.position.set(centerX, distance * Math.cos(pitch), centerZ + distance * Math.sin(pitch));
+    camera.lookAt(centerX, 0, centerZ);
+    deskProps.group.visible = !singlePage && (COVER_HEIGHT + 0.64) * camera.aspect > 6.15;
   };
 
   const resize = () => {
@@ -472,28 +492,60 @@ export function createBookDeskScene(
   let paused = false;
   let lastTime = performance.now();
   let lastProgress = -1;
-  let lastStage = initialStage;
+  let lastStage = startEdition(initialStage);
+  let briefFrameVisible = false;
 
   const animate = (now: number) => {
     rafId = window.requestAnimationFrame(animate);
-    const state = scroll.tick((now - lastTime) / 1000, reducedMotion.matches);
+    const dt = THREE.MathUtils.clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
 
+    const previousDescent = descentTime;
+    const previousBrief = briefAmount;
+    descentTime = reducedMotion.matches ? descentDuration : Math.min(descentDuration, descentTime + dt);
+    if (autoOpen && (descentTime >= coverDelay || scroll.getTarget() !== 0)) {
+      if (scroll.getTarget() === 0) scroll.setTarget(1);
+      autoOpen = false;
+    }
+
+    const state = scroll.tick(dt, reducedMotion.matches);
+    const briefTarget = briefRequested && scroll.getTarget() === 1 && state.progress === 1 ? 1 : 0;
+    briefAmount = reducedMotion.matches
+      ? briefTarget
+      : THREE.MathUtils.clamp(briefAmount + (briefTarget ? 1 : -1) * dt / 0.66, 0, 1);
+    if (briefAmount !== previousBrief || previousDescent !== descentTime) needsRender = true;
+
     if (needsRender || lastProgress !== state.progress) {
-      book.update(state);
-      updateCamera(state);
-      const open = state.frontCoverTurn;
-      bookContactShadow.position.set(0, 0.003, 0.08);
-      bookContactShadow.scale.x = 1 + open * 0.85;
+      const descent = 1 - THREE.MathUtils.smootherstep(descentTime, 0, descentDuration);
+      const brief = THREE.MathUtils.smootherstep(briefAmount, 0, 1);
+      const turnBack = !reducedMotion.matches && briefTarget && state.progress === 1
+        ? Math.sin(Math.PI * briefAmount) ** 2 * 0.15
+        : 0;
+      const pose = turnBack ? { ...state, frontCoverTurn: 1 - turnBack } : state;
+      book.update(pose);
+      book.root.position.y = descent * 0.47;
+      book.root.position.z = -0.72 * descent + 0.07 * brief;
+      book.root.rotation.y = -0.12 * descent;
+      updateCamera(pose, descent, brief);
+
+      bookContactShadow.position.set(0, 0.003, book.root.position.z + 0.08);
+      bookContactShadow.scale.set(1 + state.frontCoverTurn * 0.85 + descent * 0.16, 1, 1 + descent * 0.13);
+      bookShadowMat.opacity = 0.75 - 0.39 * descent;
       renderer.render(scene, camera);
+
       const filmStage = textures.sheets.length + 1;
-      const filmVisible = scroll.getTarget() === filmStage && state.progress >= filmStage - 0.012;
-      onFilmFrame(filmVisible ? book.projectFilmFrame(camera, frameWidth, frameHeight) : null);
+      const filmVisible = scroll.getTarget() === filmStage && state.progress >= filmStage - 0.012 && briefAmount === 0;
+      onFilmFrame(filmVisible ? book.projectCoverFrame(camera, frameWidth, frameHeight, 'film') : null);
+      const showBrief = briefTarget === 1 && briefAmount === 1 && state.progress === 1;
+      if (showBrief || briefFrameVisible) {
+        onBriefFrame(showBrief ? book.projectCoverFrame(camera, frameWidth, frameHeight, 'brief') : null);
+      }
+      briefFrameVisible = showBrief;
       lastProgress = state.progress;
       needsRender = false;
     }
 
-    if (lastStage !== state.activeStage && state.activeStage === Math.round(scroll.getTarget())) {
+    if (lastStage !== state.activeStage && Math.abs(state.progress - scroll.getTarget()) < 0.08) {
       lastStage = state.activeStage;
       onStageChange(lastStage);
     }
@@ -512,13 +564,23 @@ export function createBookDeskScene(
         scene.add(book.root);
         book.bindPointerInteractions(renderer.domElement, camera, scroll);
       }
-      scroll.reset(textures.sheets.length);
+      lastStage = startEdition(stage);
+      needsRender = true;
+      return lastStage;
+    },
+    goToStage(stage) {
+      autoOpen = false;
       scroll.setTarget(stage);
-      lastStage = stage;
+    },
+    step(direction) {
+      autoOpen = false;
+      scroll.step(direction);
+    },
+    setBriefMode(open) {
+      briefRequested = open;
       needsRender = true;
     },
-    goToStage: scroll.setTarget,
-    step: scroll.step,
+    getStage: () => scroll.getState().activeStage,
     pause() {
       paused = true;
       window.cancelAnimationFrame(rafId);

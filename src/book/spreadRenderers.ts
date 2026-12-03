@@ -85,9 +85,27 @@ export function createBookTextureSet(
     return { ctx, texture };
   };
 
+  const fiberTile = document.createElement('canvas');
+  fiberTile.width = fiberTile.height = 128;
+  const fiber = fiberTile.getContext('2d')!;
+  let seed = 93;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 3200; i++) {
+    fiber.fillStyle = i % 3 ? 'rgba(79, 57, 31, .055)' : 'rgba(255, 255, 255, .6)';
+    fiber.fillRect(random() * 128, random() * 128, 0.5 + random(), 0.75);
+  }
+  const grain = fiber.createPattern(fiberTile, 'repeat');
+
   const paper = (ctx: CanvasRenderingContext2D, side: 'left' | 'right', folio?: string) => {
     ctx.fillStyle = PAPER;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    if (grain) {
+      ctx.fillStyle = grain;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     const gutter = side === 'left'
       ? ctx.createLinearGradient(WIDTH, 0, WIDTH - 135, 0)
       : ctx.createLinearGradient(0, 0, 135, 0);

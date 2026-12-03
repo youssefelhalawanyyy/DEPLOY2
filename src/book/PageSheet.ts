@@ -27,7 +27,7 @@ export class PageSheet {
   public readonly group = new THREE.Group();
   public readonly frontMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   public readonly backMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly edgeMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null;
+  private readonly edgeMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
   private readonly width: number;
   private readonly height: number;
@@ -43,7 +43,7 @@ export class PageSheet {
 
   private readonly frontPos: THREE.BufferAttribute;
   private readonly backPos: THREE.BufferAttribute;
-  private readonly edgePos: THREE.BufferAttribute | null = null;
+  private readonly edgePos: THREE.BufferAttribute;
   private readonly perimeterIndices: number[] = [];
 
   private lastTurn = -1;
@@ -182,43 +182,41 @@ export class PageSheet {
 
     this.group.add(this.frontMesh, this.backMesh);
 
-    // Solid rim band around hardcover boards so cover thickness reads cleanly in 3D
-    if (this.isCover) {
-      // Top edge (left->right), Outer right edge (top->bottom), Bottom edge (right->left)
-      for (let ix = 0; ix <= this.segX; ix++) this.perimeterIndices.push(ix);
-      for (let iz = 1; iz <= this.segZ; iz++) this.perimeterIndices.push(iz * cols + this.segX);
-      for (let ix = this.segX - 1; ix >= 0; ix--) this.perimeterIndices.push(this.segZ * cols + ix);
+    // Catch a thin highlight along the exposed edges of the leaf.
+    // Top edge (left->right), Outer right edge (top->bottom), Bottom edge (right->left)
+    for (let ix = 0; ix <= this.segX; ix++) this.perimeterIndices.push(ix);
+    for (let iz = 1; iz <= this.segZ; iz++) this.perimeterIndices.push(iz * cols + this.segX);
+    for (let ix = this.segX - 1; ix >= 0; ix--) this.perimeterIndices.push(this.segZ * cols + ix);
 
-      const pCount = this.perimeterIndices.length;
-      const edgePositions = new Float32Array(pCount * 2 * 3);
-      const edgeIndices: number[] = [];
-      for (let i = 0; i < pCount - 1; i++) {
-        const topA = i * 2;
-        const botA = topA + 1;
-        const topB = (i + 1) * 2;
-        const botB = topB + 1;
-        edgeIndices.push(topA, botA, topB, topB, botA, botB);
-      }
-
-      const edgeGeo = new THREE.BufferGeometry();
-      this.edgePos = new THREE.BufferAttribute(edgePositions, 3);
-      this.edgePos.setUsage(THREE.DynamicDrawUsage);
-      edgeGeo.setAttribute('position', this.edgePos);
-      edgeGeo.setIndex(edgeIndices);
-
-      const edgeMat = new THREE.MeshStandardMaterial({
-        color: opts.edgeColor ?? 0x0b0b0d,
-        roughness: 0.8,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-      });
-
-      this.edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
-      this.edgeMesh.frustumCulled = false;
-      this.edgeMesh.castShadow = true;
-      this.edgeMesh.receiveShadow = true;
-      this.group.add(this.edgeMesh);
+    const pCount = this.perimeterIndices.length;
+    const edgePositions = new Float32Array(pCount * 2 * 3);
+    const edgeIndices: number[] = [];
+    for (let i = 0; i < pCount - 1; i++) {
+      const topA = i * 2;
+      const botA = topA + 1;
+      const topB = (i + 1) * 2;
+      const botB = topB + 1;
+      edgeIndices.push(topA, botA, topB, topB, botA, botB);
     }
+
+    const edgeGeo = new THREE.BufferGeometry();
+    this.edgePos = new THREE.BufferAttribute(edgePositions, 3);
+    this.edgePos.setUsage(THREE.DynamicDrawUsage);
+    edgeGeo.setAttribute('position', this.edgePos);
+    edgeGeo.setIndex(edgeIndices);
+
+    const edgeMat = new THREE.MeshStandardMaterial({
+      color: opts.edgeColor ?? (this.isCover ? 0x0b0b0d : 0xd8c7a8),
+      roughness: this.isCover ? 0.8 : 0.92,
+      metalness: this.isCover ? 0.08 : 0,
+      side: THREE.DoubleSide,
+    });
+
+    this.edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+    this.edgeMesh.frustumCulled = false;
+    this.edgeMesh.castShadow = this.isCover;
+    this.edgeMesh.receiveShadow = true;
+    this.group.add(this.edgeMesh);
 
     this.update(0);
   }
@@ -245,8 +243,10 @@ export class PageSheet {
 
     const hingeAngle = t * Math.PI;
     const lift = rotating ? Math.sin(hingeAngle) : 0;
-    const bend = Math.pow(lift, 0.8);
-    const edgeRoll = 1.55 * (1 - 2 * t) + 0.66 * Math.sin(2 * hingeAngle + 0.55);
+    const bend = Math.pow(lift, 0.78);
+    const fold = 0.64 - 0.37 * lift;
+    const edgeRoll = 1.76 * (1 - 2 * t) + 0.48 * Math.sin(2 * hingeAngle + 0.38);
+    const settle = lift * lift * Math.sin(3 * hingeAngle) * (0.11 + 0.14 * Math.abs(vel));
     const cols = this.segX + 1;
     const rows = this.segZ + 1;
     const fArr = this.frontPos.array as Float32Array;
@@ -277,11 +277,13 @@ export class PageSheet {
           x = radius * cos;
           y = radius * sin;
         } else {
-          const roll = clamp((u - 0.14) / 0.86, 0, 1);
+          const diagonal = (0.5 - v) * (0.23 - corner * 0.38);
+          const foldStart = fold + diagonal * 0.5;
+          const roll = clamp((u - foldStart) / (1 - foldStart), 0, 1);
           const outer = roll * roll * (3 - 2 * roll);
-          const diagonal = (0.5 - v) * (0.52 - corner * 1.18);
+          const shoulder = Math.sin(Math.PI * u) * (edgeRoll * 0.2 + diagonal);
           const angle = clamp(
-            hingeAngle + bend * (outer * (edgeRoll + diagonal - vel * 0.18)),
+            hingeAngle + bend * (shoulder + outer * (edgeRoll + diagonal - vel * 0.23)) + outer * settle,
             0,
             Math.PI
           );
@@ -296,7 +298,7 @@ export class PageSheet {
           lastCos = cos;
           lastSin = sin;
           const gutter = Math.sin(Math.PI * u) * 0.026 * (1 - lift) * flex;
-          const edgeRipple = (v - 0.5) * outer * lift * (0.026 + 0.036 * corner);
+          const edgeRipple = Math.sin(Math.PI * (v - 0.5)) * outer * lift * (0.029 + 0.046 * corner);
           x = foldedX;
           y = foldedY + gutter + edgeRipple;
           z += (v - 0.5) * outer * lift * 0.045;
@@ -317,23 +319,21 @@ export class PageSheet {
     this.frontMesh.geometry.computeVertexNormals();
     this.backMesh.geometry.computeVertexNormals();
 
-    if (this.edgeMesh && this.edgePos) {
-      const eArr = this.edgePos.array as Float32Array;
-      const pLen = this.perimeterIndices.length;
-      for (let p = 0; p < pLen; p++) {
-        const srcIdx3 = this.perimeterIndices[p] * 3;
-        const dstIdx6 = p * 6;
-        eArr[dstIdx6] = fArr[srcIdx3];
-        eArr[dstIdx6 + 1] = fArr[srcIdx3 + 1];
-        eArr[dstIdx6 + 2] = fArr[srcIdx3 + 2];
+    const eArr = this.edgePos.array as Float32Array;
+    const pLen = this.perimeterIndices.length;
+    for (let p = 0; p < pLen; p++) {
+      const srcIdx3 = this.perimeterIndices[p] * 3;
+      const dstIdx6 = p * 6;
+      eArr[dstIdx6] = fArr[srcIdx3];
+      eArr[dstIdx6 + 1] = fArr[srcIdx3 + 1];
+      eArr[dstIdx6 + 2] = fArr[srcIdx3 + 2];
 
-        eArr[dstIdx6 + 3] = bArr[srcIdx3];
-        eArr[dstIdx6 + 4] = bArr[srcIdx3 + 1];
-        eArr[dstIdx6 + 5] = bArr[srcIdx3 + 2];
-      }
-      this.edgePos.needsUpdate = true;
-      this.edgeMesh.geometry.computeVertexNormals();
+      eArr[dstIdx6 + 3] = bArr[srcIdx3];
+      eArr[dstIdx6 + 4] = bArr[srcIdx3 + 1];
+      eArr[dstIdx6 + 5] = bArr[srcIdx3 + 2];
     }
+    this.edgePos.needsUpdate = true;
+    this.edgeMesh.geometry.computeVertexNormals();
   }
 
   public dispose(): void {
@@ -341,9 +341,7 @@ export class PageSheet {
     this.frontMesh.material.dispose();
     this.backMesh.geometry.dispose();
     this.backMesh.material.dispose();
-    if (this.edgeMesh) {
-      this.edgeMesh.geometry.dispose();
-      this.edgeMesh.material.dispose();
-    }
+    this.edgeMesh.geometry.dispose();
+    this.edgeMesh.material.dispose();
   }
 }

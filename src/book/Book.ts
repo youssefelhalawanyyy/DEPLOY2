@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PageSheet } from './PageSheet';
-import { BOOK_FILM_FRAME } from './layout';
+import { BOOK_BRIEF_FRAME, BOOK_FILM_FRAME } from './layout';
 import type { BookTextureSet } from './spreadRenderers';
 import type { BookScrollController, BookTimelineState } from './useBookScroll';
 
@@ -125,13 +125,15 @@ export class HardcoverBook {
     setStack(this.rightStack, Math.floor(sheetCount - leftCount), 1);
   }
 
-  projectFilmFrame(camera: THREE.Camera, viewportWidth: number, viewportHeight: number): DOMRectReadOnly {
-    const project = (u: number, v: number) => new THREE.Vector3(
-      this.root.position.x + u * COVER_WIDTH,
+  projectCoverFrame(camera: THREE.Camera, viewportWidth: number, viewportHeight: number, side: 'brief' | 'film') {
+    const { left, top, width, height } = side === 'brief' ? BOOK_BRIEF_FRAME : BOOK_FILM_FRAME;
+    const offset = side === 'brief' ? -1 : 0;
+    const project = (u: number, v: number) => this.root.localToWorld(new THREE.Vector3(
+      (offset + u) * COVER_WIDTH,
       INSIDE_BACK_COVER_Y,
       (v - 0.5) * COVER_HEIGHT
-    ).project(camera);
-    const { left, top, width, height } = BOOK_FILM_FRAME;
+    )).project(camera);
+
     const origin = project(left, top);
     const corner = project(left + width, top + height);
     return new DOMRectReadOnly(

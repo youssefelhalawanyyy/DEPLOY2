@@ -445,14 +445,14 @@ export function renderServicesHTML(): string {
               <div class="pf-action-pair">
                 <button
                   type="button"
-                  class="pf-view-more-btn"
+                  class="btn-yellow-pill pf-compact-cta"
                   id="pf-view-more-active"
                   data-open-lr-project="0"
                 >
-                  Open case study
+                  <span>Open case study</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
                 </button>
-                <button type="button" class="btn-yellow-pill pf-compact-cta" data-open-audit>
-                  <span id="pf-active-cta-label">${first.ctaLabel}</span> <span aria-hidden="true">&rarr;</span>
+                <button type="button" class="pf-project-cta pf-compact-cta" data-open-audit>
+                  <span id="pf-active-cta-label">${first.ctaLabel}</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
                 </button>
               </div>
             </div>
@@ -492,6 +492,7 @@ export function renderServicesHTML(): string {
 }
 
 export function initServicesStack(section: HTMLElement): ServicesController {
+  const tablist = section.querySelector<HTMLElement>('[role="tablist"]');
   const tabs = Array.from(section.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   const carouselHost = section.querySelector<HTMLElement>('#portfolio-flex-carousel');
 
@@ -555,10 +556,10 @@ export function initServicesStack(section: HTMLElement): ServicesController {
         if (moveFocus) tab.focus({ preventScroll: true });
         const numBadge = tab.querySelector<HTMLElement>('.pf-tab-num');
         streakRevealElement(numBadge, { axis: 'y', durationMs: 320 });
-        try {
-          tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
-        } catch {
-          tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (tablist) {
+          const start = tab.offsetLeft;
+          const end = start + tab.offsetWidth - tablist.clientWidth;
+          tablist.scrollLeft = Math.min(start, Math.max(end, tablist.scrollLeft));
         }
       }
     });

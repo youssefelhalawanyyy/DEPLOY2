@@ -114,7 +114,7 @@ export function renderLinusGalleryModalHTML(): string {
           role="region"
           aria-label="Portfolio book. Scroll, drag pages, or use the Left and Right arrow keys to turn pages."
         >
-          <article class="book3d-reader" id="book3d-reader"></article>
+          <article class="book3d-reader" id="book3d-reader" aria-label="Case study page" tabindex="0"></article>
           <div class="book3d-film" id="book3d-film" hidden>
             <video id="book3d-video-el" controls muted playsinline preload="none"></video>
             <a class="book3d-film-error" id="book3d-film-error" hidden>Open video file</a>
@@ -140,7 +140,7 @@ export function renderLinusGalleryModalHTML(): string {
               <a class="book3d-extra-pill" id="book3d-full-image" target="_blank" rel="noopener noreferrer" hidden>
                 Full-size image <span aria-hidden="true">&#8599;</span>
               </a>
-              <button type="button" class="book3d-extra-pill" id="book3d-reader-toggle" aria-pressed="false" hidden>Read brief</button>
+              <button type="button" class="book3d-extra-pill" id="book3d-reader-toggle" aria-controls="book3d-reader" aria-pressed="false" hidden>Read brief</button>
               <div class="book3d-project-extras" id="book3d-project-extras"></div>
             </div>
           </div>
@@ -224,6 +224,22 @@ export function initLinusGalleryModal(
   const syncFilmFrame = (frame: DOMRectReadOnly | null) => {
     if (frame) showFilm(frame);
     else if (!filmHost.hidden) hideFilm();
+  };
+
+  const syncBriefFrame = (frame: DOMRectReadOnly | null) => {
+    const visible = Boolean(frame && readBrief && dialog.open);
+    canvasHost.classList.toggle('is-reading', visible);
+    if (!frame || !visible) return;
+    reader.style.setProperty('--brief-x', `${frame.x}px`);
+    reader.style.setProperty('--brief-y', `${frame.y}px`);
+    reader.style.setProperty('--brief-w', `${frame.width}px`);
+    reader.style.setProperty('--brief-h', `${frame.height}px`);
+  };
+
+  const setReadBrief = (active: boolean) => {
+    readBrief = active;
+    sceneCtrl?.setBriefMode(active);
+    if (!active) syncBriefFrame(null);
   };
 
   videoEl.addEventListener('error', () => {
@@ -320,8 +336,7 @@ export function initLinusGalleryModal(
     nextBtn.disabled = stage === getLastStage();
     prevBtn.disabled = stage === 0;
     pageSelect.value = String(stage);
-    readBrief = stage === 1 && readBrief;
-    canvasHost.classList.toggle('is-reading', readBrief);
+    if (stage !== 1 && readBrief) setReadBrief(false);
     readerToggle.hidden = stage !== 1 || !sceneCtrl;
     readerToggle.setAttribute('aria-pressed', String(readBrief));
     readerToggle.textContent = readBrief ? 'Back to book' : 'Read brief';
@@ -353,23 +368,25 @@ export function initLinusGalleryModal(
         `${String(index + 1).padStart(2, '0')} · ${screen.label}`
       ), project.film.label].map((label, index) => new Option(label, String(index)))
     );
-    readBrief = false;
-    syncPage(1);
+    setReadBrief(false);
 
     if (sceneCtrl) {
       sceneCtrl.resume();
-      sceneCtrl.setProject(project, stage);
-    } else if (!sceneBootPromise) {
-      sceneBootPromise = import('../book/Scene').then(({ createBookDeskScene }) => {
-        sceneCtrl = createBookDeskScene(canvasHost, getProject(), stage, syncPage, syncFilmFrame);
-        hideFilm();
-        canvasHost.classList.add('is-3d-ready');
-        reader.replaceChildren();
-        syncPage(stage);
-        if (!dialog.open) sceneCtrl.pause();
-      }).catch((error: unknown) => {
-        console.warn('The portfolio book is using the image reader.', error);
-      });
+      syncPage(sceneCtrl.setProject(project, 1));
+    } else {
+      syncPage(1);
+      if (!sceneBootPromise) {
+        sceneBootPromise = import('../book/Scene').then(({ createBookDeskScene }) => {
+          sceneCtrl = createBookDeskScene(canvasHost, getProject(), stage, syncPage, syncFilmFrame, syncBriefFrame);
+          hideFilm();
+          canvasHost.classList.add('is-3d-ready');
+          reader.replaceChildren();
+          syncPage(sceneCtrl.getStage());
+          if (!dialog.open) sceneCtrl.pause();
+        }).catch((error: unknown) => {
+          console.warn('The portfolio book is using the image reader.', error);
+        });
+      }
     }
     canvasHost.focus({ preventScroll: true });
   };
@@ -377,13 +394,13 @@ export function initLinusGalleryModal(
   pageSelect.addEventListener('change', () => goToStage(Number(pageSelect.value)));
   projectSelect.addEventListener('change', () => selectProject(Number(projectSelect.value)));
   readerToggle.addEventListener('click', () => {
-    readBrief = !readBrief;
+    setReadBrief(!readBrief);
     syncPage(stage);
   });
 
   dialog.addEventListener('keydown', (event) => {
     if (event.altKey || event.metaKey || event.ctrlKey ||
-      (event.target instanceof HTMLElement && event.target.closest('select, video, .book3d-edition-tabs, .book3d-reader-brief'))) return;
+      (event.target instanceof HTMLElement && event.target.closest('select, video, .book3d-edition-tabs, .book3d-reader'))) return;
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') step(-1);
     else if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1);
     else if (event.key === 'Home') goToStage(0);
