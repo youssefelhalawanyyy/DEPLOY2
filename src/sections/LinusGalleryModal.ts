@@ -114,6 +114,9 @@ export function renderLinusGalleryModalHTML(): string {
           role="region"
           aria-label="Portfolio book. Scroll, drag pages, or use the Left and Right arrow keys to turn pages."
         >
+          <div class="book3d-opening" aria-hidden="true">
+            <img src="${BOOK_MARK_SRC}" alt="" width="54" height="54" />
+          </div>
           <article class="book3d-reader" id="book3d-reader" aria-label="Case study page" tabindex="0"></article>
           <div class="book3d-film" id="book3d-film" hidden>
             <video id="book3d-video-el" controls muted playsinline preload="none"></video>
@@ -181,6 +184,7 @@ export function initLinusGalleryModal(
   let stage = 1;
   let sceneCtrl: BookDeskSceneController | null = null;
   let sceneBootPromise: Promise<void> | null = null;
+  let sceneStatus: 'loading' | 'ready' | 'fallback' = 'loading';
   let announceTimer = 0;
   let readBrief = false;
 
@@ -286,7 +290,7 @@ export function initLinusGalleryModal(
   };
 
   const renderReader = () => {
-    if (canvasHost.classList.contains('is-3d-ready') && !readBrief) return;
+    if (sceneStatus !== 'fallback' && !readBrief) return;
     const project = getProject();
     const screen = project.screens[stage - 2];
 
@@ -321,7 +325,11 @@ export function initLinusGalleryModal(
     const project = getProject();
     const screen = project.screens[stage - 2];
     const isFilm = stage === getLastStage();
-    const title = screen?.label ?? (isFilm ? project.film.label : stage === 1 ? 'Project overview' : 'Front cover');
+    const opening = sceneStatus === 'loading';
+    canvasHost.classList.toggle('is-loading', opening);
+    canvasHost.setAttribute('aria-busy', String(opening));
+    const title = opening ? 'Opening case study' : screen?.label ??
+      (isFilm ? project.film.label : stage === 1 ? 'Project overview' : 'Front cover');
     const folio = screen ? `${stage - 1} / ${project.screens.length} · ` : '';
     stageReadout.textContent = `${folio}${title}`;
     pageCaption.textContent = screen?.caption ?? (isFilm ? `${project.tabTitle} · ${project.film.duration}` : stage === 1 ? project.title : project.tabTitle);
@@ -329,7 +337,7 @@ export function initLinusGalleryModal(
     const filmShortcut = extrasHost?.querySelector<HTMLButtonElement>('[data-open-film]');
     if (filmShortcut) filmShortcut.hidden = isFilm;
     if (!isFilm) hideFilm();
-    else if (!sceneCtrl) showFilm();
+    else if (sceneStatus === 'fallback') showFilm();
     fullImage.hidden = !screen;
     if (screen) fullImage.href = screen.src;
     else fullImage.removeAttribute('href');
@@ -337,14 +345,15 @@ export function initLinusGalleryModal(
     prevBtn.disabled = stage === 0;
     pageSelect.value = String(stage);
     if (stage !== 1 && readBrief) setReadBrief(false);
-    readerToggle.hidden = stage !== 1 || !sceneCtrl;
+    readerToggle.hidden = stage !== 1 || sceneStatus !== 'ready';
     readerToggle.setAttribute('aria-pressed', String(readBrief));
     readerToggle.textContent = readBrief ? 'Back to book' : 'Read brief';
     renderReader();
 
+    const announcement = opening ? title : `${folio}${title}. ${screen?.caption ?? ''}`;
     window.clearTimeout(announceTimer);
     announceTimer = window.setTimeout(() => {
-      liveStatus.textContent = `${project.tabTitle}. ${folio}${title}. ${screen?.caption ?? ''}`;
+      liveStatus.textContent = `${project.tabTitle}. ${announcement}`;
     }, 200);
   };
 
@@ -377,13 +386,19 @@ export function initLinusGalleryModal(
       syncPage(1);
       if (!sceneBootPromise) {
         sceneBootPromise = import('../book/Scene').then(({ createBookDeskScene }) => {
-          sceneCtrl = createBookDeskScene(canvasHost, getProject(), stage, syncPage, syncFilmFrame, syncBriefFrame);
-          hideFilm();
-          canvasHost.classList.add('is-3d-ready');
-          reader.replaceChildren();
-          syncPage(sceneCtrl.getStage());
-          if (!dialog.open) sceneCtrl.pause();
+          sceneCtrl = createBookDeskScene(
+            canvasHost, getProject(), stage, syncPage, syncFilmFrame, syncBriefFrame,
+            () => {
+              sceneStatus = 'ready';
+              canvasHost.classList.add('is-3d-ready');
+              if (sceneCtrl && dialog.open) syncPage(sceneCtrl.getStage());
+            }
+          );
+          if (!dialog.open || dialog.hasAttribute('data-closing')) sceneCtrl.pause();
         }).catch((error: unknown) => {
+          sceneStatus = 'fallback';
+          canvasHost.classList.add('has-reader-fallback');
+          if (dialog.open && !dialog.hasAttribute('data-closing')) syncPage(stage);
           console.warn('The portfolio book is using the image reader.', error);
         });
       }

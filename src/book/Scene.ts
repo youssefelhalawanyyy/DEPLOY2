@@ -336,7 +336,8 @@ export function createBookDeskScene(
   initialStage: number,
   onStageChange: (stage: number) => void,
   onFilmFrame: (frame: DOMRectReadOnly | null) => void,
-  onBriefFrame: (frame: DOMRectReadOnly | null) => void
+  onBriefFrame: (frame: DOMRectReadOnly | null) => void,
+  onFirstFrame: () => void
 ): BookDeskSceneController {
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const maxDpr = coarsePointer ? 1.5 : 2;
@@ -494,6 +495,7 @@ export function createBookDeskScene(
   let lastProgress = -1;
   let lastStage = startEdition(initialStage);
   let briefFrameVisible = false;
+  let firstFrame = true;
 
   const animate = (now: number) => {
     rafId = window.requestAnimationFrame(animate);
@@ -532,6 +534,10 @@ export function createBookDeskScene(
       bookContactShadow.scale.set(1 + state.frontCoverTurn * 0.85 + descent * 0.16, 1, 1 + descent * 0.13);
       bookShadowMat.opacity = 0.75 - 0.39 * descent;
       renderer.render(scene, camera);
+      if (firstFrame) {
+        firstFrame = false;
+        onFirstFrame();
+      }
 
       const filmStage = textures.sheets.length + 1;
       const filmVisible = scroll.getTarget() === filmStage && state.progress >= filmStage - 0.012 && briefAmount === 0;

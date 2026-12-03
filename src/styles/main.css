@@ -6970,6 +6970,26 @@ button.h51-stack-media {
 
 .book3d-webgl-canvas {
   touch-action: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.book3d-canvas-host.is-3d-ready .book3d-webgl-canvas {
+  opacity: 1;
+}
+
+.book3d-opening {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  place-items: center;
+  pointer-events: none;
+}
+
+.book3d-canvas-host.is-loading .book3d-opening {
+  display: grid;
+  animation: book3d-film-in 0.18s 0.18s ease-out both;
 }
 
 .book3d-reader {
@@ -6981,7 +7001,7 @@ button.h51-stack-media {
   background: #29292b;
 }
 
-.book3d-canvas-host.is-3d-ready .book3d-reader {
+.book3d-canvas-host:not(.has-reader-fallback, .is-reading) .book3d-reader {
   display: none;
 }
 
@@ -7590,10 +7610,12 @@ button.h51-stack-media {
 @media (prefers-reduced-motion: reduce) {
   .book3d-dialog,
   :is(.book3d-hud-top, .book3d-hud-bottom) :is(button, .book3d-extra-pill),
-  .book3d-hud-bottom::before {
+  .book3d-hud-bottom::before,
+  .book3d-webgl-canvas {
     transition: none !important;
   }
 
+  .book3d-canvas-host.is-loading .book3d-opening,
   .book3d-film,
   .book3d-canvas-host.is-reading .book3d-reader {
     animation: none;
