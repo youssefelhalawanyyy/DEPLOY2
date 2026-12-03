@@ -5,6 +5,7 @@
   --bg-card-light: #ffffff;
   --yellow: #22c1ec;
   --yellow-dim: #1b7fc2;
+  --cta-lacquer: linear-gradient(180deg, #27b9ea 0%, #156ec4 48%, #0a3c82 100%);
   --ink-dark: #0c0c0d;
   --ink-light: #f2f2ef;
   --muted-dark: #8c8c88;
@@ -216,7 +217,7 @@ button {
   padding: 10px 22px;
   border-radius: 999px;
   border: 1px solid rgba(92, 225, 255, 0.42);
-  background: linear-gradient(180deg, #27b9ea 0%, #156ec4 48%, #0a3c82 100%);
+  background: var(--cta-lacquer);
   color: #ffffff;
   font-weight: 700;
   font-size: 0.88rem;
@@ -314,7 +315,7 @@ button {
   padding: 15px 28px;
   border-radius: 999px;
   border: 1px solid rgba(92, 225, 255, 0.42);
-  background: linear-gradient(180deg, #27b9ea 0%, #156ec4 48%, #0a3c82 100%);
+  background: var(--cta-lacquer);
   color: #ffffff;
   font-weight: 700;
   font-size: 0.95rem;
@@ -7062,6 +7063,15 @@ button.h51-stack-media {
 }
 
 /* ── Persistent Top HUD Bar ── */
+.book3d-hud-top,
+.book3d-hud-bottom {
+  --portfolio-control-text: #ddebfa;
+  --portfolio-control-line: color-mix(in srgb, var(--yellow) 25%, transparent);
+  --portfolio-control-fill: color-mix(in srgb, var(--yellow-dim) 14%, var(--bg-dark-surface));
+  --portfolio-control-hover: color-mix(in srgb, var(--yellow-dim) 28%, var(--bg-dark-surface));
+  background: var(--bg-dark-surface);
+}
+
 .book3d-hud-top {
   display: flex;
   align-items: center;
@@ -7070,7 +7080,7 @@ button.h51-stack-media {
   padding: clamp(9px, 1.4vw, 16px) clamp(12px, 2.6vw, 34px);
   padding-block-start: max(clamp(9px, 1.4vw, 16px), env(safe-area-inset-top));
   padding-inline: max(clamp(12px, 2.6vw, 34px), env(safe-area-inset-left), env(safe-area-inset-right));
-  border-block-end: 1px solid #ffffff1a;
+  border-block-end: 1px solid var(--portfolio-control-line);
 }
 
 .book3d-hud-left,
@@ -7089,11 +7099,11 @@ button.h51-stack-media {
   min-block-size: 34px;
   padding: 0 0.78rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(24, 24, 28, 0.62);
+  border: 1px solid var(--portfolio-control-line);
+  background: var(--portfolio-control-fill);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #d4d4d8;
+  color: var(--portfolio-control-text);
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -7106,8 +7116,8 @@ button.h51-stack-media {
 }
 
 .book3d-back-btn:hover {
-  background: rgba(38, 38, 45, 0.85);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: var(--portfolio-control-hover);
+  border-color: var(--yellow-dim);
   color: #ffffff;
 }
 
@@ -7137,8 +7147,8 @@ button.h51-stack-media {
 .book3d-edition-tabs {
   padding: 3px;
   border-radius: 999px;
-  background: rgba(20, 20, 24, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--portfolio-control-fill);
+  border: 1px solid var(--portfolio-control-line);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   max-inline-size: min(62vw, 680px);
@@ -7159,7 +7169,7 @@ button.h51-stack-media {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #8e8e98;
+  color: #acbfd0;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -7167,16 +7177,20 @@ button.h51-stack-media {
   cursor: pointer;
   transition:
     background-color 0.2s ease,
-    color 0.2s ease;
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book3d-edition-pill:hover {
-  color: #e4e4e7;
+  background: var(--portfolio-control-hover);
+  color: #fff;
 }
 
 .book3d-edition-pill.is-active {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fafafa;
+  background: color-mix(in srgb, #156ec4 47%, var(--bg-dark-surface));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--portfolio-control-line);
 }
 
 .book3d-edition-num {
@@ -7193,27 +7207,20 @@ button.h51-stack-media {
   min-block-size: 36px;
   padding: 0 1.05rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #fafafa;
+  border: 1px solid rgba(92, 225, 255, 0.42);
+  background: var(--cta-lacquer);
+  color: #fff;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.22s ease,
-    border-color 0.22s ease,
-    box-shadow 0.22s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 20px -9px rgba(14, 77, 156, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
 }
 
 .book3d-cta-pill:hover {
-  transform: translateY(-1.5px);
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.28);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  filter: brightness(1.08);
 }
 
 .book3d-close-btn {
@@ -7223,23 +7230,24 @@ button.h51-stack-media {
   inline-size: 36px;
   block-size: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(24, 24, 28, 0.65);
+  border: 1px solid var(--portfolio-control-line);
+  background: var(--portfolio-control-fill);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #d4d4d8;
+  color: var(--portfolio-control-text);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book3d-close-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--portfolio-control-hover);
+  border-color: var(--yellow-dim);
   color: #ffffff;
 }
 
@@ -7252,7 +7260,7 @@ button.h51-stack-media {
   gap: 0.55rem 1rem;
   padding: 10px max(clamp(12px, 2.6vw, 34px), env(safe-area-inset-left), env(safe-area-inset-right));
   padding-block-end: max(10px, env(safe-area-inset-bottom));
-  border-block-start: 1px solid #ffffff1a;
+  border-block-start: 1px solid var(--portfolio-control-line);
 }
 
 .book3d-hud-bottom::before {
@@ -7260,7 +7268,7 @@ button.h51-stack-media {
   position: absolute;
   inset: -1px 0 auto;
   height: 1px;
-  background: #79c6f5;
+  background: linear-gradient(90deg, #156ec4, var(--yellow));
   transform: scaleX(var(--book-progress, 0));
   transform-origin: left;
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
@@ -7280,7 +7288,7 @@ button.h51-stack-media {
 
 .book3d-page-caption p {
   margin: 4px 0 0;
-  color: #bdbdc5;
+  color: #acbfd0;
   font-size: 0.77rem;
   line-height: 1.35;
 }
@@ -7304,8 +7312,8 @@ button.h51-stack-media {
 .book3d-nav-dock {
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(20, 20, 24, 0.74);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: var(--portfolio-control-fill);
+  border: 1px solid var(--portfolio-control-line);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
@@ -7319,18 +7327,22 @@ button.h51-stack-media {
   block-size: 30px;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e4e4e7;
+  background: var(--portfolio-control-hover);
+  color: var(--portfolio-control-text);
   font-size: 17px;
   line-height: 1;
   cursor: pointer;
   transition:
     background-color 0.18s ease,
-    opacity 0.18s ease;
+    opacity 0.18s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.book3d-step-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
+@media (hover: hover) {
+  .book3d-step-btn:hover:not(:disabled) {
+    background: var(--yellow-dim);
+    color: #fff;
+  }
 }
 
 .book3d-step-btn:disabled {
@@ -7345,7 +7357,7 @@ button.h51-stack-media {
   border: 0;
   border-radius: 6px;
   padding-inline: 4px;
-  background-color: #18181c;
+  background-color: var(--portfolio-control-fill);
   color: #f5f5f6;
   color-scheme: dark;
   font: inherit;
@@ -7361,11 +7373,11 @@ button.h51-stack-media {
   min-block-size: 34px;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(24, 24, 28, 0.74);
+  border: 1px solid var(--portfolio-control-line);
+  background: var(--portfolio-control-fill);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #e4e4e7;
+  color: var(--portfolio-control-text);
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
@@ -7377,8 +7389,8 @@ button.h51-stack-media {
 }
 
 .book3d-extra-pill:hover {
-  background: rgba(42, 42, 50, 0.9);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--portfolio-control-hover);
+  border-color: var(--yellow-dim);
   color: #ffffff;
 }
 
@@ -7390,10 +7402,22 @@ button.h51-stack-media {
 .book3d-page-select:focus-visible,
 .book3d-project-select:focus-visible,
 .book3d-extra-pill:focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid var(--yellow);
   outline-offset: 2px;
 }
 
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.book3d-hud-top, .book3d-hud-bottom) :is(button, .book3d-extra-pill):active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  @media (hover: hover) {
+    :is(.book3d-cta-pill, .book3d-back-btn, .book3d-close-btn, .book3d-step-btn, .book3d-extra-pill):hover:not(:disabled, :active) {
+      transform: translateY(-1px);
+    }
+  }
+}
 .book3d-film {
   position: absolute;
   z-index: 2;
@@ -7463,9 +7487,9 @@ button.h51-stack-media {
     min-block-size: 44px;
     display: block;
     padding-inline: 9px;
-    border: 1px solid #ffffff20;
+    border: 1px solid var(--portfolio-control-line);
     border-radius: 8px;
-    background-color: #222328;
+    background-color: var(--portfolio-control-fill);
     color: #f5f5f6;
     color-scheme: dark;
     font: 500 0.91rem/1.15 'Inter', system-ui, sans-serif;
@@ -7565,7 +7589,7 @@ button.h51-stack-media {
 
 @media (prefers-reduced-motion: reduce) {
   .book3d-dialog,
-  .book3d-cta-pill,
+  :is(.book3d-hud-top, .book3d-hud-bottom) :is(button, .book3d-extra-pill),
   .book3d-hud-bottom::before {
     transition: none !important;
   }
