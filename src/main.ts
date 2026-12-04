@@ -587,8 +587,8 @@ function bootstrap() {
 
   // Load each mascot when the user approaches its section.
   const mascotStages = [
-    ['contact-logo-3d-host', contactSection, './tripo_convert_d4ce10d2-55d9-4093-944b-7692ec975245.glb'],
-    ['impact-mascot-host', resultsSection, './tripo_convert_56f95a88-335a-48f9-835d-9620b349599d.glb'],
+    ['impact-mascot-host', resultsSection, './tripo_convert_d4ce10d2-55d9-4093-944b-7692ec975245.glb'],
+    ['contact-logo-3d-host', contactSection, './tripo_convert_56f95a88-335a-48f9-835d-9620b349599d.glb'],
   ] as const;
 
   for (const [hostId, section, mascotUrl] of mascotStages) {
