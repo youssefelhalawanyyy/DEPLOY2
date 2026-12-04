@@ -5403,6 +5403,7 @@ button.h51-stack-media {
   padding: 12px 4px 4px;
 }
 
+.audit-form[hidden],
 .audit-success-stage[hidden] {
   display: none !important;
 }
