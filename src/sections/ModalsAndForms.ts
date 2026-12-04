@@ -17,7 +17,7 @@ const TIMELINES = ['2–4 Weeks', '1–2 Months', '3+ Months', 'Flexible'];
 const SCOPES = ['MVP / V1', 'Full System', 'Scale & Revamp', 'Retainer'];
 
 export function renderModalsHTML(): string {
-  const { filmModal, legal, brand } = SITE_CONFIG;
+  const { filmModal, legal } = SITE_CONFIG;
   return `
     <!-- Portal shockwave burst layer -->
     <div id="portal-burst-layer" class="portal-burst-layer" aria-hidden="true"></div>
@@ -168,6 +168,11 @@ export function renderModalsHTML(): string {
               ></textarea>
             </div>
 
+            <div id="audit-submit-error" hidden>
+              <p id="audit-submit-message" role="alert"></p>
+              <a id="audit-mailto-link" class="btn-outline-light">Open brief in email</a>
+            </div>
+
             <div class="project-step-footer">
               <button type="button" class="scope-back-btn" id="project-back-btn-2">&larr; Back</button>
               <button type="submit" class="btn-yellow-pill" id="project-submit-btn">
@@ -192,15 +197,12 @@ export function renderModalsHTML(): string {
             <span class="ss-pill is-lit" style="animation-delay:0.24s">&#10003; READY TO SHIP</span>
           </div>
 
-          <h3 class="success-heading">Brief ready for kickoff.</h3>
-          <p class="success-sub" id="audit-success-sub">Routed directly to <strong>${brand.email}</strong>.</p>
+          <h3 class="success-heading" id="audit-success-heading" tabindex="-1">We received your project brief.</h3>
+          <p class="success-sub">Our team will review it and follow up by email.</p>
 
           <div class="success-summary-card" id="audit-success-summary"></div>
 
           <div class="success-actions-row">
-            <a id="audit-mailto-link" href="mailto:${brand.email}" class="btn-yellow-pill">
-              Open in Email &rarr;
-            </a>
             <button type="button" class="btn-outline-light" id="audit-reset-btn">Configure another</button>
           </div>
         </div>
@@ -273,7 +275,20 @@ export function initModalsAndForms(onJumpToChapter: (chapterIdx: number) => void
 
   const successBox = document.getElementById('audit-success') as HTMLElement;
   const successSummary = document.getElementById('audit-success-summary') as HTMLElement;
-  const mailtoLink = document.getElementById('audit-mailto-link') as HTMLAnchorElement;
+  const successHeading = document.getElementById('audit-success-heading')!;
+  const submitError = document.getElementById('audit-submit-error')!;
+  const submitMessage = document.getElementById('audit-submit-message')!;
+  const mailtoLink = document.querySelector<HTMLAnchorElement>('#audit-mailto-link')!;
+  const submitBtn = document.querySelector<HTMLButtonElement>('#project-submit-btn')!;
+  const submitLabel = submitBtn.querySelector<HTMLElement>('.submit-btn-label')!;
+  const idleSubmitLabel = submitLabel.textContent;
+  let sending = false;
+
+  const clearSubmitError = () => {
+    submitError.hidden = true;
+    submitMessage.textContent = '';
+    mailtoLink.removeAttribute('href');
+  };
   const resetBtn = document.getElementById('audit-reset-btn') as HTMLButtonElement;
 
   const isReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -376,6 +391,7 @@ export function initModalsAndForms(onJumpToChapter: (chapterIdx: number) => void
 
   const showStep = (stepNum: 1 | 2) => {
     if (stepNum === 1) {
+      clearSubmitError();
       step2.hidden = true;
       step2.classList.remove('is-active');
       step1.hidden = false;
@@ -496,6 +512,7 @@ export function initModalsAndForms(onJumpToChapter: (chapterIdx: number) => void
   );
 
   form.addEventListener('input', (e) => {
+    if (!sending) clearSubmitError();
     const target = e.target as HTMLInputElement;
     if (!supportsUserInvalid && target instanceof HTMLInputElement) {
       const s = dirtyFallback.get(target) || { interacted: false, blurred: false };
@@ -505,8 +522,14 @@ export function initModalsAndForms(onJumpToChapter: (chapterIdx: number) => void
     syncAria(target, false);
   });
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (sending) return;
+    if (step2.hidden) {
+      showStep(2);
+      return;
+    }
+    clearSubmitError();
     let firstInvalid: HTMLInputElement | null = null;
     for (const f of requiredFields) {
       if (!f.validity.valid) {
@@ -553,37 +576,58 @@ export function initModalsAndForms(onJumpToChapter: (chapterIdx: number) => void
     ]
       .filter(Boolean)
       .join('\n');
-    mailtoLink.href = `mailto:${SITE_CONFIG.brand.email}?subject=${subject}&body=${encodeURIComponent(bodyLines)}`;
+    const emailDraft = `mailto:${SITE_CONFIG.brand.email}?subject=${subject}&body=${encodeURIComponent(bodyLines)}`;
+    const request = new AbortController();
+    const deadline = window.setTimeout(() => request.abort(), 18_000);
 
-    const submitBtn = document.getElementById('project-submit-btn') as HTMLButtonElement | null;
-    const submitLabelEl = submitBtn?.querySelector<HTMLElement>('.submit-btn-label');
-    if (submitBtn) submitBtn.disabled = true;
-    if (submitLabelEl) submitLabelEl.textContent = 'Deploying brief...';
+    const detailFields = step2.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+    detailFields.forEach(field => { field.readOnly = true; });
+    sending = true;
+    submitBtn.disabled = backBtn1.disabled = backBtn2.disabled = true;
+    submitLabel.textContent = 'Sending brief…';
+    form.setAttribute('aria-busy', 'true');
 
-    // Dispatch brief asynchronously via FormSubmit AJAX endpoint + keep direct mailto fallback ready
-    fetch(`https://formsubmit.co/ajax/${SITE_CONFIG.brand.email}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        _subject: rawSubject,
-        name,
-        email,
-        company: company || '—',
-        systems: types.join(', '),
-        timeline,
-        engagement: scope,
-        brief: brief || '—',
-      }),
-    })
-      .catch(() => null)
-      .finally(() => {
-        if (submitBtn) submitBtn.disabled = false;
-        if (submitLabelEl) submitLabelEl.innerHTML = 'Deploy brief &rarr;';
-        stepEyebrow.innerHTML = 'DEPLOYED &middot; BRIEF SENT';
-        dialogTitle.textContent = 'Let’s build.';
-        form.hidden = true;
-        successBox.hidden = false;
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${SITE_CONFIG.brand.email}`, {
+        method: 'POST',
+        signal: request.signal,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: rawSubject,
+          name,
+          email,
+          company: company || '—',
+          systems: types.join(', '),
+          timeline,
+          engagement: scope,
+          brief: brief || '—',
+        }),
       });
+      if (!response.ok) throw new Error('Project brief request failed');
+      const receipt: { success?: unknown } | null = await response.json();
+      if (receipt?.success !== true && receipt?.success !== 'true') {
+        throw new Error('Project brief delivery was not confirmed');
+      }
+
+      stepEyebrow.textContent = 'BRIEF SENT';
+      dialogTitle.textContent = 'Let’s build.';
+      form.hidden = true;
+      successBox.hidden = false;
+      if (auditDialog.open && !auditDialog.classList.contains('is-closing')) successHeading.focus();
+    } catch {
+      mailtoLink.href = emailDraft;
+      submitError.hidden = false;
+      submitMessage.textContent = request.signal.aborted
+        ? 'The form took too long to respond. Try again or open your brief in email.'
+        : 'We couldn’t confirm delivery. Try again or open your brief in email.';
+    } finally {
+      window.clearTimeout(deadline);
+      sending = false;
+      detailFields.forEach(field => { field.readOnly = false; });
+      submitBtn.disabled = backBtn1.disabled = backBtn2.disabled = false;
+      submitLabel.textContent = idleSubmitLabel;
+      form.removeAttribute('aria-busy');
+    }
   });
 
   resetBtn.addEventListener('click', () => {
