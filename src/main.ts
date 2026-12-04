@@ -1,3 +1,4 @@
+import { discoveryUrl } from './config/discovery';
 import './styles/main.css';
 import { SITE_CONFIG } from './config/siteConfig';
 import { mountHeroGlassSphere } from './three/HeroGlassSphere';
@@ -58,9 +59,9 @@ function buildAppHTML(): string {
           <button type="button" class="nav-film-btn" data-open-film>
             <span aria-hidden="true">&#9656;</span> ${cfg.nav.filmCta}
           </button>
-          <button type="button" class="nav-audit-btn" data-open-audit>
+          <a class="nav-audit-btn" href="${discoveryUrl}">
             ${cfg.nav.auditCta}
-          </button>
+          </a>
         </nav>
 
         <button
@@ -82,9 +83,9 @@ function buildAppHTML(): string {
             .map((l) => `<a class="mobile-nav-link" href="${l.href}">${l.label}</a>`)
             .join('')}
           <button type="button" class="mobile-nav-link" data-open-film>&#9656; ${cfg.nav.filmCta}</button>
-          <button type="button" class="btn-yellow-pill mobile-audit-cta" data-open-audit>
+          <a class="btn-yellow-pill mobile-audit-cta" href="${discoveryUrl}">
             ${cfg.nav.auditCta} &rarr;
-          </button>
+          </a>
         </div>
       </div>
     </header>
@@ -115,9 +116,9 @@ function buildAppHTML(): string {
             <div class="hero-bottom-left">
               <p class="hero-tagline">${cfg.hero.description}</p>
               <div class="hero-cta-row">
-                <button type="button" class="btn-yellow-pill" data-open-audit>
+                <a class="btn-yellow-pill" href="${discoveryUrl}">
                   ${cfg.hero.primaryCta} <span aria-hidden="true">&rarr;</span>
-                </button>
+                </a>
                 <button type="button" class="btn-text-cta" data-open-film>
                   ${cfg.hero.secondaryCta} <span aria-hidden="true">&rsaquo;</span>
                 </button>
@@ -309,9 +310,9 @@ function buildAppHTML(): string {
             <p class="contact-body" data-scroll-copy data-scroll-stagger="1">${cfg.contact.body}</p>
 
             <div class="contact-cta-row" data-scroll-copy data-scroll-stagger="2">
-              <button type="button" class="btn-yellow-pill" data-open-audit>
+              <a class="btn-yellow-pill" href="${discoveryUrl}">
                 ${cfg.contact.primaryCta} <span aria-hidden="true">&rarr;</span>
-              </button>
+              </a>
               <span class="contact-email">
                 ${cfg.contact.emailPrefix}
                 <a href="mailto:${cfg.brand.email}">${cfg.brand.email}</a>
@@ -399,9 +400,9 @@ function buildAppHTML(): string {
               <span aria-hidden="true">&uarr;</span> ${cfg.footer.replayLabel}
             </button>
 
-            <button type="button" class="footer-white-pill" data-open-audit>
+            <a class="footer-white-pill" href="${discoveryUrl}">
               Start a Project <span aria-hidden="true">&#8599;</span>
-            </button>
+            </a>
 
             <a href="mailto:${cfg.brand.email}" class="footer-white-pill">
               Email Us <span aria-hidden="true">&#8599;</span>
@@ -531,10 +532,7 @@ function bootstrap() {
     window.scrollTo({ top: targets[chapterIdx] ?? 0, behavior: 'smooth' });
   });
 
-  document.querySelectorAll<HTMLElement>('[data-open-audit]').forEach((el) => {
-    el.addEventListener('click', () => modals.openAudit(el));
-  });
-  initLinusGalleryModal((triggerEl) => modals.openAudit(triggerEl));
+  initLinusGalleryModal();
   document.querySelectorAll<HTMLElement>('[data-open-film]').forEach((el) => {
     el.addEventListener('click', () => modals.openFilm(el));
   });

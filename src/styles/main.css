@@ -5368,15 +5368,6 @@ button.h51-stack-media {
   outline: none;
 }
 
-#audit-submit-error {
-  color: #ffb8b2;
-  font-size: 0.9rem;
-}
-
-#audit-submit-message {
-  margin: 0 0 0.6rem;
-}
-
 .error-msg {
   display: none;
   font-size: 0.76rem;
@@ -7630,4 +7621,8 @@ button.h51-stack-media {
   .book3d-canvas-host.is-reading .book3d-reader {
     animation: none;
   }
+}
+
+a:is(.nav-audit-btn, .btn-yellow-pill, .footer-white-pill, .pf-project-cta, .book3d-cta-pill) {
+  text-decoration: none;
 }

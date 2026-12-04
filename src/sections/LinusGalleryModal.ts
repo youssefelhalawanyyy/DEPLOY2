@@ -1,3 +1,4 @@
+import { discoveryUrl } from '../config/discovery';
 import { PORTFOLIO_PROJECTS, type PortfolioProject } from './ServicesStack';
 import type { BookDeskSceneController } from '../book/Scene';
 import { BOOK_MARK_SRC } from '../book/layout';
@@ -92,9 +93,9 @@ export function renderLinusGalleryModalHTML(): string {
           </select>
 
           <div class="book3d-hud-right">
-            <button type="button" class="book3d-cta-pill" data-lr-start-project>
+            <a class="book3d-cta-pill" href="${discoveryUrl}">
               Get in Touch
-            </button>
+            </a>
             <button
               type="button"
               class="book3d-close-btn"
@@ -155,9 +156,7 @@ export function renderLinusGalleryModalHTML(): string {
   `;
 }
 
-export function initLinusGalleryModal(
-  onRequestAudit: (triggerEl?: HTMLElement | null) => void
-): LinusGalleryController {
+export function initLinusGalleryModal(): LinusGalleryController {
   const dialog = document.getElementById('lr-project-dialog') as HTMLDialogElement | null;
   const canvasHost = document.getElementById('book3d-canvas-host');
   const stageReadout = document.getElementById('book3d-stage-readout')!;
@@ -506,14 +505,6 @@ export function initLinusGalleryModal(
     if (target.closest('#book3d-next-btn')) {
       step(1);
       return;
-    }
-
-    const startBtn = target.closest<HTMLElement>('[data-lr-start-project]');
-    if (startBtn) {
-      hideFilm();
-      dialog.close();
-      sceneCtrl?.pause();
-      onRequestAudit(startBtn);
     }
   });
 

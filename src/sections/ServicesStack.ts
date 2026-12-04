@@ -1,3 +1,4 @@
+import { discoveryUrl } from '../config/discovery';
 import type { FlexCarouselController, FlexCarouselItem } from '../three/FlexCarouselEngine';
 import { morphSpeedingText, streakRevealElement } from '../effects/SpeedingText';
 import { splitHeadingForScroll } from '../effects/PageScrollChoreography';
@@ -553,9 +554,9 @@ export function renderServicesHTML(): string {
                 >
                   <span>Open case study</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
                 </button>
-                <button type="button" class="pf-project-cta pf-compact-cta" data-open-audit>
+                <a class="pf-project-cta pf-compact-cta" href="${discoveryUrl}">
                   <span id="pf-active-cta-label">${first.ctaLabel}</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
-                </button>
+                </a>
               </div>
             </div>
           </div>
