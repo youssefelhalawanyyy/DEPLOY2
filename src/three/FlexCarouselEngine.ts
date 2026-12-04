@@ -2,6 +2,7 @@ import { Renderer, Program, Mesh, Triangle, Plane, Texture, RenderTarget } from 
 
 export interface FlexCarouselItem {
   src: string;
+  videoSrc?: string;
   fullSrc?: string;
   alt?: string;
   title?: string;
@@ -42,6 +43,7 @@ interface Slot {
   item: FlexCarouselItem;
   index: number;
   texture: Texture;
+  video?: HTMLVideoElement;
   aspect: number;
   loaded: boolean;
   failed: boolean;
@@ -477,21 +479,22 @@ export function mountFlexCarousel(
   };
 
   const loadSlot = (item: FlexCarouselItem, index: number): Slot => {
+    const isVideo = Boolean(item.videoSrc);
     const texture = new Texture(gl, {
-      generateMipmaps: true,
-      minFilter: gl.LINEAR_MIPMAP_LINEAR,
+      generateMipmaps: !isVideo,
+      minFilter: isVideo ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR,
       magFilter: gl.LINEAR,
-      anisotropy,
+      anisotropy: isVideo ? 0 : anisotropy,
     });
     const slot: Slot = {
       item,
       index,
       texture,
-      aspect: 1.55,
+      aspect: 1.6,
       loaded: false,
       failed: false,
       ready: 0,
-      color: [0.89, 0.88, 0.86],
+      color: [0.91, 0.89, 0.85],
       image: [16, 10],
       dispose: () => {},
     };
@@ -500,9 +503,11 @@ export function mountFlexCarousel(
     image.decoding = 'async';
     image.onload = () => {
       if (!alive || !slots.includes(slot)) return;
-      texture.image = image;
-      texture.update();
-      slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
+      if (!slot.video || slot.video.readyState < 2) {
+        texture.image = image;
+        texture.update();
+      }
+      slot.image = [image.naturalWidth || 1600, image.naturalHeight || 1000];
       slot.aspect = slot.image[0] / slot.image[1];
       try {
         const probe = document.createElement('canvas');
@@ -521,7 +526,7 @@ export function mountFlexCarousel(
           slot.color = avg.map((v) => v / 64 / 255);
         }
       } catch {
-        slot.color = [0.89, 0.88, 0.86];
+        slot.color = [0.91, 0.89, 0.85];
       }
       slot.loaded = true;
       dirty = true;
@@ -529,17 +534,74 @@ export function mountFlexCarousel(
     };
     image.onerror = () => {
       if (!alive) return;
-      slot.failed = true;
+      if (!slot.video) slot.failed = true;
       dirty = true;
       start();
     };
     image.src = item.src;
+
+    let video: HTMLVideoElement | undefined;
+    if (item.videoSrc) {
+      video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.width = 1600;
+      video.height = 1000;
+      video.preload = index < 2 ? 'auto' : 'metadata';
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
+      video.setAttribute('loop', '');
+      slot.video = video;
+
+      const onVideoReady = () => {
+        if (!alive || !slots.includes(slot) || !video) return;
+        const vw = video.videoWidth || 1600;
+        const vh = video.videoHeight || 1000;
+        slot.image = [vw, vh];
+        slot.aspect = vw / vh;
+        slot.loaded = true;
+        slot.failed = false;
+        if (visible && !reducedMq.matches && video.paused) {
+          void video.play().catch(() => {});
+        }
+        dirty = true;
+        start();
+      };
+      video.addEventListener('loadeddata', onVideoReady);
+      video.addEventListener('canplay', onVideoReady);
+      video.src = item.videoSrc;
+      if (visible && !reducedMq.matches) {
+        void video.play().catch(() => {});
+      }
+    }
+
     slot.dispose = () => {
       image.onload = null;
       image.onerror = null;
+      if (video) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
       gl.deleteTexture(texture.texture);
     };
     return slot;
+  };
+
+  const syncVideoPlayback = () => {
+    const allowAutoplay = visible && alive && !reducedMq.matches;
+    for (const slot of slots) {
+      const v = slot.video;
+      if (!v) continue;
+      if (allowAutoplay) {
+        if (v.paused) void v.play().catch(() => {});
+      } else if (!v.paused) {
+        v.pause();
+      }
+    }
   };
 
   const computeMetrics = (): Metrics => {
@@ -732,6 +794,12 @@ export function mountFlexCarousel(
 
     for (let i = 0; i < n; i++) {
       const slot = slots[i];
+      if (slot.video && !reducedMotion && !slot.video.paused && slot.video.readyState >= 2) {
+        slot.texture.image = slot.video;
+        slot.texture.needsUpdate = true;
+        dirty = true;
+        animating = true;
+      }
       if (slot.loaded && slot.ready < 1) {
         slot.ready = Math.min(1, slot.ready + dt / 0.42);
         animating = true;
@@ -1070,9 +1138,17 @@ export function mountFlexCarousel(
   });
   ro.observe(container);
 
+  const onReducedMotionChange = () => {
+    syncVideoPlayback();
+    dirty = true;
+    start();
+  };
+  reducedMq.addEventListener('change', onReducedMotionChange);
+
   const io = new IntersectionObserver(
     (entries) => {
       visible = entries[0]?.isIntersecting ?? false;
+      syncVideoPlayback();
       if (visible) start();
     },
     { rootMargin: '250px' }
@@ -1103,6 +1179,7 @@ export function mountFlexCarousel(
       window.cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
+      reducedMq.removeEventListener('change', onReducedMotionChange);
       container.removeEventListener('pointerdown', onPointerDown);
       container.removeEventListener('pointermove', onPointerMove);
       container.removeEventListener('pointerup', onPointerUp);

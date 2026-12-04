@@ -8,6 +8,7 @@ import { renderServicesHTML, initServicesStack } from './sections/ServicesStack'
 import { renderProcessHTML, initProcessDiagram } from './sections/ProcessDiagram';
 import { renderModalsHTML, initModalsAndForms } from './sections/ModalsAndForms';
 import { renderLinusGalleryModalHTML, initLinusGalleryModal } from './sections/LinusGalleryModal';
+import { renderKomashaSystemDocHTML, initKomashaSystemDoc } from './sections/KomashaSystemDoc';
 import { mountGridSignalCanvas, initInteractiveSpotlightCards } from './effects/VisualAnimations';
 import {
   ensureSpeedBlurDefs,
@@ -240,9 +241,16 @@ function buildAppHTML(): string {
                 <p class="case-summary" data-scroll-copy data-scroll-stagger="1">${c.summary}</p>
                 <div class="h33-case-foot">
                   <div class="case-pill">${c.pill}</div>
-                  <button type="button" class="h33-case-inspect-btn" data-open-lr-project="${idx}">
-                    View build &#8599;
-                  </button>
+                  <div class="h33-case-btn-group">
+                    ${
+                      idx === 0
+                        ? `<button type="button" class="h33-case-inspect-btn is-doc-btn" data-open-system-doc="komasha">System doc &#8599;</button>`
+                        : ''
+                    }
+                    <button type="button" class="h33-case-inspect-btn" data-open-lr-project="${idx}">
+                      View build &#8599;
+                    </button>
+                  </div>
                 </div>
               </article>
             `
@@ -418,6 +426,7 @@ function buildAppHTML(): string {
 
     ${renderModalsHTML()}
     ${renderLinusGalleryModalHTML()}
+    ${renderKomashaSystemDocHTML()}
   `;
 }
 
@@ -535,6 +544,7 @@ function bootstrap() {
     el.addEventListener('click', () => modals.openAudit(el));
   });
   initLinusGalleryModal((triggerEl) => modals.openAudit(triggerEl));
+  initKomashaSystemDoc();
   document.querySelectorAll<HTMLElement>('[data-open-film]').forEach((el) => {
     el.addEventListener('click', () => modals.openFilm(el));
   });

@@ -119,7 +119,7 @@ export function renderLinusGalleryModalHTML(): string {
           </div>
           <article class="book3d-reader" id="book3d-reader" aria-label="Case study page" tabindex="0"></article>
           <div class="book3d-film" id="book3d-film" hidden>
-            <video id="book3d-video-el" controls muted playsinline preload="none"></video>
+            <video id="book3d-video-el" controls loop muted playsinline preload="none" width="1600" height="1000"></video>
             <a class="book3d-film-error" id="book3d-film-error" hidden>Open video file</a>
           </div>
         </div>
@@ -220,9 +220,11 @@ export function initLinusGalleryModal(
     filmError.href = src;
     if (videoEl.getAttribute('src') !== src || videoEl.error) videoEl.src = src;
     else videoEl.currentTime = 0;
-    void videoEl.play().catch(() => {
-      if (!filmHost.hidden && videoEl.error) filmError.hidden = false;
-    });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      void videoEl.play().catch(() => {
+        if (!filmHost.hidden && videoEl.error) filmError.hidden = false;
+      });
+    }
   };
 
   const syncFilmFrame = (frame: DOMRectReadOnly | null) => {
@@ -272,6 +274,31 @@ export function initLinusGalleryModal(
           <span>${project.film.label}</span>
         </button>
       `];
+      if (project.systemDocId) {
+        buttons.push(`
+          <button
+            type="button"
+            class="book3d-extra-pill is-accent-pill"
+            data-open-system-doc="${project.systemDocId}"
+          >
+            <span>System doc &amp; screenshots</span>
+            <span aria-hidden="true">&#8599;</span>
+          </button>
+        `);
+      }
+      if (project.handoverPdf) {
+        buttons.push(`
+          <a
+            class="book3d-extra-pill"
+            href="${project.handoverPdf}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>PDF Guide</span>
+            <span aria-hidden="true">&#8599;</span>
+          </a>
+        `);
+      }
       if (project.liveUrl) {
         buttons.push(`
           <a
@@ -297,10 +324,28 @@ export function initLinusGalleryModal(
     if (stage === getLastStage()) {
       reader.replaceChildren();
     } else if (screen) {
-      const img = new Image();
-      img.src = screen.src;
-      img.alt = `${project.tabTitle} — ${screen.label}`;
-      reader.replaceChildren(img);
+      if (screen.videoSrc) {
+        const vid = document.createElement('video');
+        vid.src = screen.videoSrc;
+        vid.poster = screen.src;
+        vid.muted = true;
+        vid.defaultMuted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.controls = true;
+        vid.width = 1600;
+        vid.height = 1000;
+        vid.setAttribute('aria-label', `${project.tabTitle} — ${screen.label}`);
+        reader.replaceChildren(vid);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          void vid.play().catch(() => {});
+        }
+      } else {
+        const img = new Image();
+        img.src = screen.src;
+        img.alt = `${project.tabTitle} — ${screen.label}`;
+        reader.replaceChildren(img);
+      }
     } else if (stage === 1) {
       reader.innerHTML = `
         <div class="book3d-reader-brief">
@@ -339,8 +384,14 @@ export function initLinusGalleryModal(
     if (!isFilm) hideFilm();
     else if (sceneStatus === 'fallback') showFilm();
     fullImage.hidden = !screen;
-    if (screen) fullImage.href = screen.src;
-    else fullImage.removeAttribute('href');
+    if (screen) {
+      fullImage.href = screen.videoSrc ?? screen.src;
+      fullImage.innerHTML = screen.videoSrc
+        ? 'Full-size reel <span aria-hidden="true">&#8599;</span>'
+        : 'Full-size image <span aria-hidden="true">&#8599;</span>';
+    } else {
+      fullImage.removeAttribute('href');
+    }
     nextBtn.disabled = stage === getLastStage();
     prevBtn.disabled = stage === 0;
     pageSelect.value = String(stage);
@@ -457,6 +508,22 @@ export function initLinusGalleryModal(
     if (target.closest('[data-open-film]')) {
       canvasHost.focus({ preventScroll: true });
       goToStage(getLastStage());
+      return;
+    }
+
+    if (target.closest('[data-open-system-doc]')) {
+      hideFilm();
+      sceneCtrl?.pause();
+      const sysDialog = document.getElementById('komasha-doc-dialog');
+      sysDialog?.addEventListener(
+        'close',
+        () => {
+          if (dialog.open && !dialog.hasAttribute('data-closing')) {
+            sceneCtrl?.resume();
+          }
+        },
+        { once: true }
+      );
       return;
     }
 

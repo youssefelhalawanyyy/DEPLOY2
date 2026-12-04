@@ -525,6 +525,12 @@ export const SITE_CONFIG: SiteConfig = {
     ],
     cases: [
       {
+        client: 'KOMASHA ATELIER',
+        city: '3D COMMERCE & 18-MODULE ERP',
+        summary: 'Scroll-choreographed 3D brass carpet rail, 4-step bespoke studio, moderator desk, push PWA & COD ERP.',
+        pill: 'FLAGSHIP · LIVE',
+      },
+      {
         client: 'RETAIL ERP',
         city: 'INTERNAL SYSTEM',
         summary: '14 spreadsheets → 1 real-time vault & AI command hub.',

@@ -7,6 +7,7 @@ export interface PortfolioScreen {
   tag: string;
   caption: string;
   src: string;
+  videoSrc?: string;
   webp?: string;
 }
 
@@ -40,16 +41,130 @@ export interface PortfolioProject {
   ctaLabel: string;
   screens: PortfolioScreen[];
   liveUrl?: string;
+  systemDocId?: 'komasha';
+  handoverPdf?: string;
   film: { src: string; duration: string; label: 'Walkthrough' | 'Screen reel' };
 }
 
 export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   {
-    id: 'enterprise-erp',
+    id: 'komasha',
     tabNum: '01',
+    tabTitle: 'KOMASHA Atelier & ERP',
+    tabSub: '3D Luxury Commerce · 18-Module ERP',
+    code: '§ 01 — FLAGSHIP 3D LUXURY COMMERCE & 18-MODULE ERP',
+    statusPill: 'LIVE · KOMASHA.VERCEL.APP',
+    title: 'KOMASHA — 3D Scroll-Choreographed Storefront, Bespoke Studio & 18-Module ERP.',
+    summary:
+      'Flagship Cairo luxury automotive & architectural textile platform uniting a physics-driven 3D brass carpet rail, scroll-animated story & B2B supercar commissions, a 4-step bespoke cabin configurator, an 18-module Admin ERP with 1-click printable COD invoices, an isolated Moderator specialist desk, and closed-app push alerts.',
+    challenge:
+      'High-ticket bespoke automotive carpets and gallery tapestries required tactile 3D showroom motion, chassis-accurate custom ordering with 48-hour proof SLAs, specialist commission tracking, and strict Egypt Cash-on-Delivery accounting separating delivered cash from pending courier settlements.',
+    renderMode: 'framed-ui',
+    posterTheme: 'atelier',
+    rotationDirection: 'right',
+    duration: 38,
+    metrics: [
+      { value: '5 Reels', label: '3D & Scroll Storefront' },
+      { value: '18', label: 'Admin ERP Modules' },
+      { value: '48h SLA', label: 'Auto Moderator Queue' },
+      { value: '7 Push', label: 'Closed-App Alerts + 5 Emails' },
+    ],
+    features: [
+      {
+        title: '3D Brass Hanging Rail & Scroll Choreography',
+        detail: 'Interactive 3D showroom with cursor/touch swipe physics, Quick-View flip drawer, Hanging vs Floor-Mounted Pedal cuts, and scroll-driven 3D carpet & supercar drape scenes.',
+      },
+      {
+        title: '4-Step Bespoke Cabin & Tapestry Studio',
+        detail: 'Client vehicle/room configurator with browser photo compression, monogramming, promo validation, and automatic First-Free Moderator dispatch under a 48h proof SLA.',
+      },
+      {
+        title: '18-Module Admin ERP & Printable COD Invoices',
+        detail: 'Delivered-only COD revenue & live P&L, Good/Damaged return restock logic, 1-click printable COD invoices, Creator Studio with Auto-Hanger, HR payroll, and supply chain.',
+      },
+      {
+        title: 'Moderator Commission Desk, Emails & Push PWA',
+        detail: 'Role-isolated dark-mode /moderator portal with 6-step pipeline & auto EGP/% commissions, 5 dark-and-gold HTML emails, and iOS/Android closed-app lock-screen push alerts.',
+      },
+    ],
+    stack: [
+      'Next.js 16',
+      'React 19',
+      'Three.js 3D Rail Physics',
+      'Scroll Choreography',
+      'Firebase Auth & Firestore',
+      '18-Module Admin ERP',
+      'Web Push VAPID PWA',
+      'Branded HTML Emails',
+      'EN / AR JSON-LD SEO',
+    ],
+    ctaLabel: 'Scope a flagship platform',
+    liveUrl: 'https://komasha.vercel.app',
+    systemDocId: 'komasha',
+    handoverPdf: './portfolio/komasha/komasha-handover-guide.pdf',
+    film: { src: './portfolio/komasha/02-cabin-shop.mp4', duration: '0:30', label: 'Walkthrough' },
+    screens: [
+      {
+        label: '3D Hanging Rail Home',
+        tag: 'LIVE 3D PHYSICS',
+        caption: 'Signature interactive 3D showroom where carpets hang physically on a brass rail and respond smoothly to cursor movement and touch swipes with Quick-View flip inspection.',
+        src: './portfolio/komasha/01-hanging-rail-poster.jpg',
+        videoSrc: './portfolio/komasha/01-hanging-rail.mp4',
+      },
+      {
+        label: 'Cabin Gallery & Pedal Fitment',
+        tag: 'SCROLL SHOWROOM',
+        caption: 'Filter ready-stock pieces by vehicle make or weave, inspect 3D hanging previews, choose Hanging vs Floor-Mounted Accelerator Pedal cuts, and place Egypt COD orders.',
+        src: './portfolio/komasha/02-cabin-shop-poster.jpg',
+        videoSrc: './portfolio/komasha/02-cabin-shop.mp4',
+      },
+      {
+        label: '4-Step Bespoke Studio',
+        tag: '48H PROOF SLA',
+        caption: 'Configure custom Car Mats, Wall-Hanged Tapestries, or Floor Rugs with live dark-and-gold COD pricing, photo upload compression, and automatic First-Free Moderator assignment.',
+        src: './portfolio/komasha/03-customize-studio-poster.jpg',
+        videoSrc: './portfolio/komasha/03-customize-studio.mp4',
+      },
+      {
+        label: 'Komasha Story Choreography',
+        tag: '3D SCROLL STORY',
+        caption: 'Editorial Cairo craftsmanship page where a 3D carpet travels along a scroll-driven ribbon across 4 chapters — 100% editable live without code from Admin.',
+        src: './portfolio/komasha/04-atelier-story-poster.jpg',
+        videoSrc: './portfolio/komasha/04-atelier-story.mp4',
+      },
+      {
+        label: 'B2B Partners & Supercar Drape',
+        tag: 'DEALERSHIPS & VIP',
+        caption: 'Scroll-animated Persian tapestry draping over a matte-black coupe, supercar collector commission gallery (Porsche 911 GT3 RS), and B2B showroom wholesale portal.',
+        src: './portfolio/komasha/05-b2b-partners-poster.jpg',
+        videoSrc: './portfolio/komasha/05-b2b-partners.mp4',
+      },
+      {
+        label: '18-Module Admin ERP',
+        tag: 'DELIVERED COD P&L',
+        caption: 'Complete company operating system spanning Commerce, Catalog, Moderators, HR & Payroll, Supply Chain, Support, Return Request banners, and installable Ops PWA push alerts.',
+        src: './portfolio/komasha/doc-admin-overview.jpg',
+      },
+      {
+        label: 'Moderator Specialist Desk',
+        tag: '6-STEP PIPELINE',
+        caption: 'Dedicated dark-mode /moderator workspace with 1-tap WhatsApp/Call CRM, Final Design Proof upload, 6-stage bespoke pipeline, and automatic commission credit on delivery.',
+        src: './portfolio/komasha/doc-moderator-desk.jpg',
+      },
+      {
+        label: 'Printable COD Invoice',
+        tag: '1-CLICK RECEIPT',
+        caption: 'Official KOMASHA COD receipt generated in 1 click from Stock Orders with Crest branding, vehicle fitment spec, pedal SKU, promo deduction, and doorstep payable total.',
+        src: './portfolio/komasha/doc-cod-invoice.jpg',
+      },
+    ],
+  },
+  {
+    id: 'enterprise-erp',
+    tabNum: '02',
     tabTitle: 'Enterprise Retail ERP',
     tabSub: 'Company System · AI Hub',
-    code: '§ 01 — MULTI-BRANCH ENTERPRISE ERP',
+    code: '§ 02 — MULTI-BRANCH ENTERPRISE ERP',
     statusPill: 'PRODUCTION LIVE · 31 MODULES',
     title: 'Multi-Branch Franchise ERP & AI Command Hub.',
     summary:
@@ -164,10 +279,10 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   },
   {
     id: 'armia-boutique',
-    tabNum: '02',
+    tabNum: '03',
     tabTitle: 'Armia Boutique & PWA',
     tabSub: 'Luxury E-Commerce · PWA',
-    code: '§ 02 — BESPOKE LUXURY COMMERCE & PWA',
+    code: '§ 03 — BESPOKE LUXURY COMMERCE & PWA',
     statusPill: 'LIVE · ARMIABOUTIQUE.COM',
     title: 'Armia Boutique — Editorial Storefront, Dual PWAs & Atelier Admin.',
     summary:
@@ -252,10 +367,10 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   },
   {
     id: 'fb-pos',
-    tabNum: '03',
+    tabNum: '04',
     tabTitle: 'Hospitality POS SaaS',
     tabSub: 'Touch POS · Kitchen Ops',
-    code: '§ 03 — HOSPITALITY POS & KITCHEN SAAS',
+    code: '§ 04 — HOSPITALITY POS & KITCHEN SAAS',
     statusPill: 'MULTI-REGISTER SAAS',
     title: 'F&B Touch POS Terminal, Kitchen Sync & Recipe Stock Engine.',
     summary:
@@ -339,10 +454,10 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
   },
   {
     id: 'mgs',
-    tabNum: '04',
+    tabNum: '05',
     tabTitle: 'MGS Industrial',
     tabSub: 'Corporate Website · EN / AR',
-    code: '§ 04 — BILINGUAL INDUSTRIAL WEBSITE',
+    code: '§ 05 — BILINGUAL INDUSTRIAL WEBSITE',
     statusPill: 'WEBSITE LIVE',
     title: 'MGS Industrial.',
     summary: 'An English and Arabic corporate website showcasing MGS Industrial’s manufacturing, fabrication, and equipment maintenance services.',
@@ -386,11 +501,20 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
 function toCarouselItems(project: PortfolioProject): FlexCarouselItem[] {
   return project.screens.map((scr) => ({
     src: scr.src,
+    videoSrc: scr.videoSrc,
     fullSrc: scr.src,
     alt: `${project.tabTitle} — ${scr.label}`,
     title: scr.label,
     subtitle: `${scr.tag} · ${project.tabTitle}`,
   }));
+}
+
+function formatTabMediaCount(project: PortfolioProject): string {
+  const videoCount = project.screens.filter((s) => Boolean(s.videoSrc)).length;
+  if (videoCount > 0) {
+    return `${videoCount} live videos · ${project.screens.length} plates`;
+  }
+  return `${project.screens.length} screens`;
 }
 
 export interface ServicesController {
@@ -435,7 +559,7 @@ export function renderServicesHTML(): string {
                     <span class="pf-tab-num">${project.tabNum}</span>
                     <span class="pf-tab-text">
                       <span class="pf-tab-title">${project.tabTitle}</span>
-                      <span class="pf-tab-sub">${project.screens.length} screens</span>
+                      <span class="pf-tab-sub">${formatTabMediaCount(project)}</span>
                     </span>
                   </button>
                 `
@@ -450,6 +574,15 @@ export function renderServicesHTML(): string {
                   data-open-lr-project="0"
                 >
                   <span>Open case study</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+                <button
+                  type="button"
+                  class="pf-doc-cta pf-compact-cta"
+                  id="pf-system-doc-btn"
+                  data-open-system-doc="komasha"
+                  ${first.systemDocId ? '' : 'hidden'}
+                >
+                  <span>System doc &amp; screenshots</span> <span class="pf-cta-arrow" aria-hidden="true">&#8599;</span>
                 </button>
                 <button type="button" class="pf-project-cta pf-compact-cta" data-open-audit>
                   <span id="pf-active-cta-label">${first.ctaLabel}</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
@@ -480,7 +613,11 @@ export function renderServicesHTML(): string {
           </div>
 
           <div class="pf-scroll-tracker" aria-hidden="true">
-            <span class="pf-scroll-hint">SCROLL TO FLOW THROUGH ALL SCREENS &middot; CLICK IMAGE TO FOCUS</span>
+            <span class="pf-scroll-hint" id="pf-scroll-hint">${
+              first.screens.some((s) => Boolean(s.videoSrc))
+                ? 'AUTOPLAYING SCROLL VIDEOS &middot; SCROLL OR CLICK ANY REEL TO FOCUS'
+                : 'SCROLL TO FLOW THROUGH ALL SCREENS &middot; CLICK IMAGE TO FOCUS'
+            }</span>
             <div class="pf-scroll-bar">
               <span class="pf-scroll-bar-fill" id="pf-scroll-bar-fill"></span>
             </div>
@@ -501,8 +638,10 @@ export function initServicesStack(section: HTMLElement): ServicesController {
   const titleEl = section.querySelector<HTMLElement>('#services-heading');
   const summaryEl = section.querySelector<HTMLElement>('#pf-active-summary');
   const viewMoreBtn = section.querySelector<HTMLButtonElement>('#pf-view-more-active');
+  const systemDocBtn = section.querySelector<HTMLButtonElement>('#pf-system-doc-btn');
   const ctaLabelEl = section.querySelector<HTMLElement>('#pf-active-cta-label');
   const metricsHost = section.querySelector<HTMLElement>('#pf-active-metrics');
+  const scrollHintEl = section.querySelector<HTMLElement>('#pf-scroll-hint');
   const scrollBarFill = section.querySelector<HTMLElement>('#pf-scroll-bar-fill');
 
   let activeIdx = 0;
@@ -581,11 +720,26 @@ export function initServicesStack(section: HTMLElement): ServicesController {
       summaryEl.classList.add('pf-tab-copy-enter');
     }
     if (viewMoreBtn) viewMoreBtn.dataset.openLrProject = String(clamped);
+    if (systemDocBtn) {
+      systemDocBtn.hidden = !project.systemDocId;
+      if (project.systemDocId) {
+        systemDocBtn.dataset.openSystemDoc = project.systemDocId;
+      }
+    }
+    if (scrollHintEl) {
+      scrollHintEl.innerHTML = project.screens.some((s) => Boolean(s.videoSrc))
+        ? 'AUTOPLAYING SCROLL VIDEOS &middot; SCROLL OR CLICK ANY REEL TO FOCUS'
+        : 'SCROLL TO FLOW THROUGH ALL SCREENS &middot; CLICK IMAGE TO FOCUS';
+    }
     if (ctaLabelEl) ctaLabelEl.textContent = project.ctaLabel;
     if (metricsHost) {
+      const slotEls = Array.from(metricsHost.querySelectorAll<HTMLElement>('.pf-inline-metric'));
       const valEls = Array.from(metricsHost.querySelectorAll<HTMLElement>('.pf-metric-val'));
       const lblEls = Array.from(metricsHost.querySelectorAll<HTMLElement>('.pf-metric-lbl'));
-      project.metrics.forEach((m, i) => {
+      slotEls.forEach((slotEl, i) => {
+        const m = project.metrics[i];
+        slotEl.hidden = !m;
+        if (!m) return;
         if (valEls[i]) {
           morphSpeedingText(valEls[i], m.value, {
             axis: 'x',

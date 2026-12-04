@@ -8,6 +8,8 @@ export interface BookTextureSet {
   sheets: Array<{ front: THREE.CanvasTexture; back: THREE.CanvasTexture }>;
   backCoverInner: THREE.CanvasTexture;
   backCoverOuter: THREE.CanvasTexture;
+  updateVideos: (progress: number, pausedOrReduced: boolean) => boolean;
+  pauseVideos: () => void;
   dispose: () => void;
 }
 
@@ -69,6 +71,11 @@ export function createBookTextureSet(
 ): BookTextureSet {
   const surfaces: THREE.CanvasTexture[] = [];
   const images: HTMLImageElement[] = [];
+  const videoPlates: Array<{
+    index: number;
+    video: HTMLVideoElement;
+    drawFrame: (source: CanvasImageSource, naturalW: number, naturalH: number) => void;
+  }> = [];
   const scale = window.matchMedia('(pointer: coarse)').matches ? 0.8 : 1;
 
   const surface = (draw: (ctx: CanvasRenderingContext2D) => void) => {
@@ -184,38 +191,82 @@ export function createBookTextureSet(
     const right = surface((ctx) => {
       paper(ctx, 'right', folio);
       text(ctx, screen.label, MARGIN, 106, 49, INK, SERIF);
+      if (screen.videoSrc) {
+        ctx.textAlign = 'right';
+        text(ctx, '● LIVE SCROLL REEL', WIDTH - MARGIN, 102, 24, '#2c5b4c', SANS, 700, 360);
+        ctx.textAlign = 'left';
+      }
     });
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
+
+    const drawMediaPlate = (source: CanvasImageSource, naturalW: number, naturalH: number, withShadow: boolean) => {
       const { ctx, texture } = right;
       const frameHeight = 825;
-      const ratio = Math.min((WIDTH - 2 * MARGIN) / image.naturalWidth, frameHeight / image.naturalHeight);
-      const w = image.naturalWidth * ratio;
-      const h = image.naturalHeight * ratio;
+      const ratio = Math.min((WIDTH - 2 * MARGIN) / Math.max(1, naturalW), frameHeight / Math.max(1, naturalH));
+      const w = naturalW * ratio;
+      const h = naturalH * ratio;
       const x = (WIDTH - w) / 2;
       const y = 150 + (frameHeight - h) / 2;
 
-      ctx.save();
-      ctx.shadowColor = 'rgba(28, 25, 21, .22)';
-      ctx.shadowBlur = 20 * scale;
-      ctx.shadowOffsetY = 5 * scale;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(x, y, w, h);
-      ctx.restore();
-      ctx.drawImage(image, x, y, w, h);
+      if (withShadow) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(28, 25, 21, .22)';
+        ctx.shadowBlur = 20 * scale;
+        ctx.shadowOffsetY = 5 * scale;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      }
+      ctx.drawImage(source, x, y, w, h);
       ctx.strokeStyle = 'rgba(24, 24, 24, .22)';
       ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
       texture.needsUpdate = true;
+    };
+
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      drawMediaPlate(image, image.naturalWidth, image.naturalHeight, true);
       onImageReady();
     };
     image.onerror = () => {
-      text(right.ctx, 'Image unavailable', MARGIN, 560, 45, MUTED);
-      right.texture.needsUpdate = true;
-      onImageReady();
+      if (!screen.videoSrc) {
+        text(right.ctx, 'Image unavailable', MARGIN, 560, 45, MUTED);
+        right.texture.needsUpdate = true;
+        onImageReady();
+      }
     };
     image.src = screen.src;
     images.push(image);
+
+    if (screen.videoSrc) {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.width = 1600;
+      video.height = 1000;
+      video.preload = index === 0 ? 'auto' : 'metadata';
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
+      video.setAttribute('loop', '');
+      let shadowDrawn = false;
+      const drawVideo = (src: CanvasImageSource, nw: number, nh: number) => {
+        drawMediaPlate(src, nw, nh, !shadowDrawn);
+        shadowDrawn = true;
+      };
+      video.addEventListener('loadeddata', () => {
+        drawVideo(video, video.videoWidth || 1600, video.videoHeight || 1000);
+        onImageReady();
+      });
+      video.src = screen.videoSrc;
+      videoPlates.push({
+        index,
+        video,
+        drawFrame: drawVideo,
+      });
+    }
     return { left, right: right.texture };
   });
 
@@ -257,8 +308,41 @@ export function createBookTextureSet(
     })),
     backCoverInner: filmPage.texture,
     backCoverOuter: backCover.texture,
+    updateVideos(progress: number, pausedOrReduced: boolean) {
+      let updated = false;
+      for (const plate of videoPlates) {
+        const targetStage = plate.index + 2;
+        const exposed = !pausedOrReduced && Math.abs(progress - targetStage) <= 1.05;
+        if (exposed) {
+          if (plate.video.paused) {
+            void plate.video.play().catch(() => {});
+          }
+          if (!plate.video.paused && plate.video.readyState >= 2) {
+            plate.drawFrame(
+              plate.video,
+              plate.video.videoWidth || 1600,
+              plate.video.videoHeight || 1000
+            );
+            updated = true;
+          }
+        } else if (!plate.video.paused) {
+          plate.video.pause();
+        }
+      }
+      return updated;
+    },
+    pauseVideos() {
+      for (const plate of videoPlates) {
+        if (!plate.video.paused) plate.video.pause();
+      }
+    },
     dispose() {
       for (const image of images) image.onload = image.onerror = null;
+      for (const plate of videoPlates) {
+        plate.video.pause();
+        plate.video.removeAttribute('src');
+        plate.video.load();
+      }
       for (const texture of surfaces) texture.dispose();
     },
   };

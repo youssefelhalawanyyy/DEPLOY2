@@ -516,6 +516,7 @@ export function createBookDeskScene(
       ? briefTarget
       : THREE.MathUtils.clamp(briefAmount + (briefTarget ? 1 : -1) * dt / 0.66, 0, 1);
     if (briefAmount !== previousBrief || previousDescent !== descentTime) needsRender = true;
+    if (textures.updateVideos(state.progress, paused || reducedMotion.matches)) needsRender = true;
 
     if (needsRender || lastProgress !== state.progress) {
       const descent = 1 - THREE.MathUtils.smootherstep(descentTime, 0, descentDuration);
@@ -589,6 +590,7 @@ export function createBookDeskScene(
     getStage: () => scroll.getState().activeStage,
     pause() {
       paused = true;
+      textures.pauseVideos();
       window.cancelAnimationFrame(rafId);
     },
     resume() {
