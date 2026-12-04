@@ -274,31 +274,6 @@ export function initLinusGalleryModal(
           <span>${project.film.label}</span>
         </button>
       `];
-      if (project.systemDocId) {
-        buttons.push(`
-          <button
-            type="button"
-            class="book3d-extra-pill is-accent-pill"
-            data-open-system-doc="${project.systemDocId}"
-          >
-            <span>System doc &amp; screenshots</span>
-            <span aria-hidden="true">&#8599;</span>
-          </button>
-        `);
-      }
-      if (project.handoverPdf) {
-        buttons.push(`
-          <a
-            class="book3d-extra-pill"
-            href="${project.handoverPdf}"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span>PDF Guide</span>
-            <span aria-hidden="true">&#8599;</span>
-          </a>
-        `);
-      }
       if (project.liveUrl) {
         buttons.push(`
           <a
@@ -508,22 +483,6 @@ export function initLinusGalleryModal(
     if (target.closest('[data-open-film]')) {
       canvasHost.focus({ preventScroll: true });
       goToStage(getLastStage());
-      return;
-    }
-
-    if (target.closest('[data-open-system-doc]')) {
-      hideFilm();
-      sceneCtrl?.pause();
-      const sysDialog = document.getElementById('komasha-doc-dialog');
-      sysDialog?.addEventListener(
-        'close',
-        () => {
-          if (dialog.open && !dialog.hasAttribute('data-closing')) {
-            sceneCtrl?.resume();
-          }
-        },
-        { once: true }
-      );
       return;
     }
 

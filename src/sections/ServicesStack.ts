@@ -41,8 +41,6 @@ export interface PortfolioProject {
   ctaLabel: string;
   screens: PortfolioScreen[];
   liveUrl?: string;
-  systemDocId?: 'komasha';
-  handoverPdf?: string;
   film: { src: string; duration: string; label: 'Walkthrough' | 'Screen reel' };
 }
 
@@ -100,8 +98,6 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     ctaLabel: 'Scope a flagship platform',
     liveUrl: 'https://komasha.vercel.app',
-    systemDocId: 'komasha',
-    handoverPdf: './portfolio/komasha/komasha-handover-guide.pdf',
     film: { src: './portfolio/komasha/02-cabin-shop.mp4', duration: '0:30', label: 'Walkthrough' },
     screens: [
       {
@@ -138,24 +134,6 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
         caption: 'Scroll-animated Persian tapestry draping over a matte-black coupe, supercar collector commission gallery (Porsche 911 GT3 RS), and B2B showroom wholesale portal.',
         src: './portfolio/komasha/05-b2b-partners-poster.jpg',
         videoSrc: './portfolio/komasha/05-b2b-partners.mp4',
-      },
-      {
-        label: '18-Module Admin ERP',
-        tag: 'DELIVERED COD P&L',
-        caption: 'Complete company operating system spanning Commerce, Catalog, Moderators, HR & Payroll, Supply Chain, Support, Return Request banners, and installable Ops PWA push alerts.',
-        src: './portfolio/komasha/doc-admin-overview.jpg',
-      },
-      {
-        label: 'Moderator Specialist Desk',
-        tag: '6-STEP PIPELINE',
-        caption: 'Dedicated dark-mode /moderator workspace with 1-tap WhatsApp/Call CRM, Final Design Proof upload, 6-stage bespoke pipeline, and automatic commission credit on delivery.',
-        src: './portfolio/komasha/doc-moderator-desk.jpg',
-      },
-      {
-        label: 'Printable COD Invoice',
-        tag: '1-CLICK RECEIPT',
-        caption: 'Official KOMASHA COD receipt generated in 1 click from Stock Orders with Crest branding, vehicle fitment spec, pedal SKU, promo deduction, and doorstep payable total.',
-        src: './portfolio/komasha/doc-cod-invoice.jpg',
       },
     ],
   },
@@ -575,15 +553,6 @@ export function renderServicesHTML(): string {
                 >
                   <span>Open case study</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
                 </button>
-                <button
-                  type="button"
-                  class="pf-doc-cta pf-compact-cta"
-                  id="pf-system-doc-btn"
-                  data-open-system-doc="komasha"
-                  ${first.systemDocId ? '' : 'hidden'}
-                >
-                  <span>System doc &amp; screenshots</span> <span class="pf-cta-arrow" aria-hidden="true">&#8599;</span>
-                </button>
                 <button type="button" class="pf-project-cta pf-compact-cta" data-open-audit>
                   <span id="pf-active-cta-label">${first.ctaLabel}</span> <span class="pf-cta-arrow" aria-hidden="true">&rarr;</span>
                 </button>
@@ -638,7 +607,6 @@ export function initServicesStack(section: HTMLElement): ServicesController {
   const titleEl = section.querySelector<HTMLElement>('#services-heading');
   const summaryEl = section.querySelector<HTMLElement>('#pf-active-summary');
   const viewMoreBtn = section.querySelector<HTMLButtonElement>('#pf-view-more-active');
-  const systemDocBtn = section.querySelector<HTMLButtonElement>('#pf-system-doc-btn');
   const ctaLabelEl = section.querySelector<HTMLElement>('#pf-active-cta-label');
   const metricsHost = section.querySelector<HTMLElement>('#pf-active-metrics');
   const scrollHintEl = section.querySelector<HTMLElement>('#pf-scroll-hint');
@@ -720,12 +688,6 @@ export function initServicesStack(section: HTMLElement): ServicesController {
       summaryEl.classList.add('pf-tab-copy-enter');
     }
     if (viewMoreBtn) viewMoreBtn.dataset.openLrProject = String(clamped);
-    if (systemDocBtn) {
-      systemDocBtn.hidden = !project.systemDocId;
-      if (project.systemDocId) {
-        systemDocBtn.dataset.openSystemDoc = project.systemDocId;
-      }
-    }
     if (scrollHintEl) {
       scrollHintEl.innerHTML = project.screens.some((s) => Boolean(s.videoSrc))
         ? 'AUTOPLAYING SCROLL VIDEOS &middot; SCROLL OR CLICK ANY REEL TO FOCUS'
